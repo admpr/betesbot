@@ -127,7 +127,7 @@ struct NoteScreen: View {
                 }
             }
             .buttonStyle(ActionStyle()).accessibilityIdentifier("saveNote")
-            .padding(.horizontal, 20).padding(.vertical, 10).background(Paint.canvas)
+            .padding(.horizontal, 20).padding(.vertical, 10).background(Paint.sheet)
         }
         .sheetTitle("Visit note")
     }

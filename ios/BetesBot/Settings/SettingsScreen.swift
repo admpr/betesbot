@@ -5,7 +5,9 @@ struct SettingsScreen: View {
     @State private var deleteRequested = false
 
     var body: some View {
-        SheetBody {
+        ScrollView(showsIndicators: false) {
+            VStack(alignment: .leading, spacing: 20) {
+            TopBar(title: "Settings")
             VStack(alignment: .leading, spacing: 15) {
                 HStack(spacing: 12) {
                     BotMark(size: 50)
@@ -71,7 +73,8 @@ struct SettingsScreen: View {
                         }
                     } message: { Text("This stops sync and permanently deletes local entries, imports and notes. Your demo and original records won’t change.") }
             }
+            }
+            .padding(.horizontal, 20).padding(.bottom, 16)
         }
-        .sheetTitle("Settings")
     }
 }

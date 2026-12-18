@@ -12,8 +12,8 @@ struct BotMark: View {
         ZStack {
             ZStack {
                 BubbleShape()
-                    .fill(.radialGradient(colors: [Color(rgb: 0x84E7FF), Color(rgb: 0x599DFF),
-                                                   Color(rgb: 0x385FF9), Color(rgb: 0x3730D5)],
+                    .fill(.radialGradient(colors: [Color(rgb: 0x9E9E9E), Color(rgb: 0x6E6E6E),
+                                                   Color(rgb: 0x4A4A4A), Color(rgb: 0x333333)],
                                           center: UnitPoint(x: 0.22, y: 0.1), startRadius: 0, endRadius: size * 0.91))
                     .shadow(color: Paint.action.opacity(0.2), radius: size * 0.1, y: size * 0.09)
                 HStack(spacing: size * 0.17) {

@@ -116,7 +116,7 @@ struct TimingScreen: View {
                 .buttonStyle(ActionStyle()).disabled(!valid)
                 .accessibilityIdentifier("confirmTime")
                 .padding(.horizontal, 20).padding(.vertical, 10)
-                .background(Paint.canvas)
+                .background(Paint.sheet)
             }
         }
     }
