@@ -16,6 +16,17 @@ enum DemoStep {
         else { self = .review }
     }
 
+    var progress: Double {
+        switch self {
+        case .photo: 0
+        case .link: 0.2
+        case .workout: 0.4
+        case .readings: 0.6
+        case .answer: 0.8
+        case .review: 1
+        }
+    }
+
     var prompt: String {
         switch self {
         case .photo: "How much of this breakfast did you eat?"
@@ -48,59 +59,61 @@ struct DemoScreen: View {
     var body: some View {
         SheetBody {
             if model.isDemo {
-                VStack(alignment: .leading, spacing: 9) {
-                    Text("The late breakfast").font(.rounded(.title, .bold)).tracking(-0.7)
-                    Text("Six mornings, one open question. See what happens when the time someone ate differs from the time they logged it.")
-                        .foregroundStyle(Paint.dim)
-                }
-                VStack(alignment: .leading, spacing: 12) {
-                    HStack(spacing: 13) {
-                        Image("Oats").resizable().scaledToFill().frame(width: 72, height: 72)
-                            .clipShape(RoundedRectangle(cornerRadius: 19, style: .continuous))
-                            .accessibilityLabel("Two jars of overnight oats")
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("Overnight oats").font(.rounded(.headline, .bold))
-                            Text("Saved at 09:30 · 48 g carbs").font(.subheadline).foregroundStyle(Paint.dim)
+                let entry = model.diary.visibleEntries.first { $0.id == DemoDiary.photoID }
+                VStack(alignment: .leading, spacing: 15) {
+                    Image("Oats").resizable().scaledToFill().frame(maxWidth: .infinity).frame(height: 154)
+                        .clipShape(RoundedRectangle(cornerRadius: 19, style: .continuous))
+                        .accessibilityLabel("Staged photo of two jars of overnight oats")
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(entry?.details.title ?? "Breakfast photo")
+                            .font(.rounded(.title2, .bold)).tracking(-0.45)
+                        if let entry {
+                            Text("Saved \(entry.original.time.clock) · \(entry.details.amount)")
+                                .font(.subheadline).foregroundStyle(Paint.dim)
                         }
                     }
-                    Hairline()
-                    status("Photo reviewed", complete: step != .photo)
-                    status("Food entry reviewed", complete: step != .photo && step != .link)
-                    status("Workout · 08:00 – 09:00", complete: model.diary.entry(DemoDiary.workoutID) != nil)
-                    status("Glucose · 06:00 – 12:00", complete: model.diary.hasDemoTrace)
-                    status("Breakfast reviewed", complete: step == .review)
+                    if step != .review {
+                        ProgressView(value: step.progress).tint(Paint.action)
+                            .accessibilityLabel("Breakfast demo")
+                    }
                     Button(step.actionTitle) { advance() }.buttonStyle(ActionStyle())
-                        .padding(.top, 4)
                         .accessibilityIdentifier("advanceDemo")
-                }.surface()
-                if step == .review && model.diary.entry("meal-7") == nil {
-                    Button("Sync an eighth morning") {
-                        if model.change("An earlier breakfast arrived in a late sync.", { DemoDiary.addEarlierMorning(to: &$0) }) {
-                            model.show(.insights)
-                        }
-                    }.buttonStyle(ActionStyle(secondary: true)).accessibilityIdentifier("syncEighth")
-                }
-                if step == .review, model.diary.watch?.status == .active,
-                   model.diary.comparison.mornings.contains(where: { $0.id == DemoDiary.photoID }) {
-                    Button("Try another answer") { model.openTiming(DemoDiary.photoID, correction: true) }
-                        .buttonStyle(ActionStyle(secondary: true))
-                }
+                }.surface(padding: 15)
                 VStack(spacing: 0) {
                     if step == .answer {
-                        RowLink(icon: "waveform", title: "Receive a demo reply", detail: "Review a time from the voice demo") {
+                        RowLink(icon: "waveform", title: "Receive a demo reply") {
                             model.open(.demoReply)
                         }.accessibilityIdentifier("pairReply")
                         Hairline()
                     }
-                    RowLink(icon: "camera", title: "Start from the photo", detail: "Replay from six mornings") {
-                        restart = .photo
-                    }.accessibilityIdentifier("restartPhoto")
-                    Hairline()
-                    RowLink(icon: "clock.arrow.circlepath", title: "Reset to check-in", detail: "Jump to the seventh breakfast") {
-                        restart = .question
-                    }.accessibilityIdentifier("resetCheck")
+                    if step == .review, model.diary.watch?.status == .active,
+                       model.diary.comparison.mornings.contains(where: { $0.id == DemoDiary.photoID }) {
+                        RowLink(icon: "arrow.triangle.2.circlepath", title: "Try another answer") {
+                            model.openTiming(DemoDiary.photoID, correction: true)
+                        }
+                        Hairline()
+                    }
+                    if step == .review && model.diary.entry("meal-7") == nil {
+                        RowLink(icon: "arrow.down.circle", title: "Sync an eighth morning") {
+                            if model.change("An earlier breakfast arrived in a late sync.", { DemoDiary.addEarlierMorning(to: &$0) }) {
+                                model.show(.insights)
+                            }
+                        }.accessibilityIdentifier("syncEighth")
+                        Hairline()
+                    }
+                    if step != .photo {
+                        RowLink(icon: "camera", title: "Start from the photo") {
+                            restart = .photo
+                        }.accessibilityIdentifier("restartPhoto")
+                    }
+                    if step != .answer {
+                        if step != .photo { Hairline() }
+                        RowLink(icon: "clock.arrow.circlepath", title: "Reset to check-in") {
+                            restart = .question
+                        }.accessibilityIdentifier("resetCheck")
+                    }
                 }.surface(padding: 15)
-                Footnote("This is an offline rehearsal with fictional data, local calculations and a staged photo. It never uses your private diary.", icon: "play.circle")
+                Footnote("Fictional records only. Your private diary stays separate.", icon: "play.circle")
             }
         }
         .sheetTitle("Demo diary")
@@ -112,16 +125,6 @@ struct DemoScreen: View {
         } message: { _ in
             Text("Changes in the demo will be replaced. Your private diary won’t change.")
         }
-    }
-
-    private func status(_ text: String, complete: Bool) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: complete ? "checkmark.circle.fill" : "circle")
-                .foregroundStyle(complete ? Paint.green : Paint.faint)
-            Text(text).font(.rounded(.subheadline, .medium)).foregroundStyle(complete ? Paint.ink : Paint.dim)
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(text), \(complete ? "complete" : "pending")")
     }
 
     private func advance() {

@@ -28,8 +28,7 @@ struct BetesBotApp: App {
 struct AppRoot: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var type
-    @Environment(\.scenePhase) private var phase
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var expandedCheckIn = false
 
     var body: some View {
         @Bindable var model = model
@@ -79,9 +78,12 @@ struct AppRoot: View {
         }
         .modifier(PrivacyCover())
         .modifier(ErrorNotice(active: model.modal == nil))
-        .sheet(item: $model.modal, onDismiss: { model.didDismissSheet() }) { page in
+        .sheet(item: $model.modal, onDismiss: {
+            expandedCheckIn = false
+            model.didDismissSheet()
+        }) { page in
             NavigationStack(path: $model.path) {
-                PageView(page: page)
+                PageView(page: page, expandedCheckIn: $expandedCheckIn)
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) {
                             Button("Close", systemImage: "xmark") { model.close() }.labelStyle(.iconOnly)
@@ -102,6 +104,7 @@ struct AppRoot: View {
         guard model.path.isEmpty, type < .xxxLarge else { return [.large] }
         switch page {
         case .add, .calendar: return [.height(510), .large]
+        case .timing where type <= .large && !expandedCheckIn: return [.height(570), .large]
         default: return [.large]
         }
     }
@@ -135,8 +138,8 @@ private struct ErrorNotice: ViewModifier {
 }
 
 private struct PageView: View {
-    @Environment(AppModel.self) private var model
     let page: Page
+    var expandedCheckIn: Binding<Bool> = .constant(false)
 
     @ViewBuilder var body: some View {
         switch page {
@@ -144,7 +147,8 @@ private struct PageView: View {
         case .settings: SettingsScreen()
         case .chart: ChartDetails()
         case .record(let id): RecordScreen(id: id)
-        case .timing(let request, let proposal): TimingScreen(request: request, proposal: proposal)
+        case .timing(let request, let proposal):
+            TimingScreen(request: request, proposal: proposal, expanded: expandedCheckIn)
         case .investigation: InvestigationScreen()
         case .reviews: ReviewHistoryScreen()
         case .demo: DemoScreen()

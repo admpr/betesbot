@@ -1,11 +1,13 @@
 import SwiftUI
 
 struct TimingScreen: View {
-    private enum Answer: Equatable { case before, after, custom, unknown }
+    private enum Answer: Equatable { case before, after, saved, custom, unknown }
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reducedMotion
+    @Environment(\.dynamicTypeSize) private var type
     let request: TimingRequest
     var proposal: MealTimeProposal?
+    var expanded: Binding<Bool> = .constant(false)
     private var id: String { request.id }
     @State private var revision: TimingRequest?
     @State private var loaded = false
@@ -39,6 +41,9 @@ struct TimingScreen: View {
             }
         }
         .sheetTitle(committed ? "Comparison updated" : "Breakfast check-in")
+        .onChange(of: committed || choice == .custom, initial: true) { _, value in
+            expanded.wrappedValue = value
+        }
         .onAppear {
             if !loaded {
                 loaded = true
@@ -56,6 +61,7 @@ struct TimingScreen: View {
         switch choice {
         case .before: workout.time.offset(minutes: -15)
         case .after: finish.offset(minutes: 20)
+        case .saved: model.diary.entry(id)?.original.time
         case .custom: customTime
         case .unknown, nil: nil
         }
@@ -69,7 +75,7 @@ struct TimingScreen: View {
         let after = finish.offset(minutes: 20)
         return SheetBody {
             VStack(alignment: .leading, spacing: 7) {
-                Text(proposal != nil && revision == nil ? "Review your answer" : "When did you start eating?")
+                Text(proposal != nil && revision == nil ? "Review your answer" : "When did you eat?")
                     .font(.rounded(.title, .bold)).tracking(-0.7)
                 Text("\(entry.details.title) · Saved at \(entry.original.time.clock)")
                     .font(.body).foregroundStyle(Paint.dim).fixedSize(horizontal: false, vertical: true)
@@ -77,54 +83,37 @@ struct TimingScreen: View {
             .padding(.horizontal, 2)
             BreakfastTimeline(start: start, finish: finish, saved: entry.original.time,
                               proposed: time, unknown: choice == .unknown)
-            VStack(spacing: 10) {
-                option(.before, title: "15 min before training", value: before.clock, icon: "arrow.left",
-                       id: "beforeTraining")
-                option(.after, title: "20 min after training", value: after.clock, icon: "arrow.right",
-                       id: "afterTraining")
-                option(.custom, title: "A different time", value: choice == .custom ? customTime.clock : nil,
-                       icon: "clock", id: "otherTime")
-                if choice == .custom {
-                    DatePicker("Breakfast started", selection: $customTime, displayedComponents: .hourAndMinute)
-                        .font(.rounded(.subheadline)).padding(.horizontal, 14)
-                        .datePickerStyle(.compact)
-                }
-                option(.unknown, title: "I can’t remember", value: nil, icon: "questionmark", id: "unknownTime")
-            }
-            if choice == nil || typing || !reply.isEmpty {
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack(spacing: 10) {
-                        Image(systemName: "text.bubble").foregroundStyle(Paint.dim)
-                        TextField("Or type when you ate", text: $reply, axis: .vertical)
-                            .focused($typing).lineLimit(1...4).submitLabel(.done)
-                            .accessibilityIdentifier("timeReply")
-                        Button {
-                            typing = false
-                            parseReply(entry: entry, start: start, finish: finish)
-                        } label: {
-                            Image(systemName: "arrow.up.circle.fill").font(.title2)
-                                .frame(width: 38, height: 38)
-                        }
-                        .disabled(reply.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                        .accessibilityLabel("Review typed time").accessibilityIdentifier("parseTime")
+            VStack(spacing: 7) {
+                let layout = type >= .xxLarge ? AnyLayout(VStackLayout(spacing: 10))
+                                              : AnyLayout(HStackLayout(spacing: 12))
+                if model.isDemo {
+                    layout {
+                        option(.before, title: "15 min before", value: before.clock, id: "beforeTraining")
+                        option(.after, title: "20 min after", value: after.clock, id: "afterTraining")
                     }
-                    .padding(.horizontal, 14).padding(.vertical, 7)
-                    .background(Paint.paper, in: RoundedRectangle(cornerRadius: 19, style: .continuous))
-                    if let clarification { Text(clarification).font(.footnote).foregroundStyle(Paint.dim) }
+                } else {
+                    option(.saved, title: "When I logged it", value: entry.original.time.clock, id: "asSaved")
+                }
+                layout {
+                    option(.custom, title: "Other time", id: "otherTime")
+                    option(.unknown, title: "I’m not sure", id: "unknownTime")
                 }
             }
-            if let time {
-                Footnote(windowDescription(time, start, finish), icon: "clock")
+            if choice == .custom {
+                customEditor(entry: entry, start: start, finish: finish)
+            }
+            if let time, reply.trimmed.isEmpty, let context = windowDescription(time, start, finish) {
+                Footnote(context, icon: "clock")
             } else if choice == .unknown {
                 Footnote("I’ll keep the meal, skip this morning and stop asking.", icon: "checkmark.circle")
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if !typing {
+            if choice != nil, !typing, reply.trimmed.isEmpty {
                 Button(choice == .unknown ? "Keep time unknown" : time.map { "Confirm \($0.clock)" } ?? "Confirm time") {
                     confirm(time)
                 }
-                .buttonStyle(ActionStyle()).disabled(choice == nil || !valid)
+                .buttonStyle(ActionStyle()).disabled(!valid)
                 .accessibilityIdentifier("confirmTime")
                 .padding(.horizontal, 20).padding(.vertical, 10)
                 .background(Paint.canvas)
@@ -132,37 +121,68 @@ struct TimingScreen: View {
         }
     }
 
-    private func option(_ answer: Answer, title: String, value: String?, icon: String, id: String) -> some View {
-        Button {
+    private func option(_ answer: Answer, title: String, value: String? = nil, id: String) -> some View {
+        let chosen = choice == answer
+        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+        return Button {
             typing = false
             reply = ""
             clarification = nil
             withAnimation(reducedMotion ? nil : .snappy(duration: 0.22)) { choice = answer }
         } label: {
-            HStack(spacing: 11) {
-                Image(systemName: icon).font(.subheadline.weight(.semibold))
-                    .frame(width: 24).foregroundStyle(choice == answer ? Paint.tint : Paint.dim)
-                Text(title).font(.rounded(.body, .semibold)).multilineTextAlignment(.leading)
-                Spacer(minLength: 0)
-                if let value { Text(value).font(.rounded(.subheadline, .medium)).foregroundStyle(Paint.dim).monospacedDigit() }
-                Image(systemName: choice == answer ? "checkmark.circle.fill" : "circle")
-                    .font(.title3).foregroundStyle(choice == answer ? Paint.tint : Paint.faint.opacity(0.65))
+            VStack(spacing: 5) {
+                if let value {
+                    Text(value).font(.rounded(.title, .bold)).monospacedDigit()
+                        .foregroundStyle(chosen ? Paint.tint : Paint.ink)
+                }
+                Text(title).font(.rounded(.subheadline, value == nil ? .semibold : .medium))
+                    .foregroundStyle(chosen ? Paint.tint : Paint.dim)
             }
-            .padding(.horizontal, 15).padding(.vertical, 12).frame(minHeight: 56)
-            .background(choice == answer ? Paint.sky : Paint.paper, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .strokeBorder(choice == answer ? Paint.blue : .clear, lineWidth: 1.5))
+            .padding(.horizontal, 6).padding(.vertical, value == nil ? 10 : 16)
+            .frame(maxWidth: .infinity, minHeight: 48)
+            .background(chosen ? Paint.sky : value == nil ? Color.clear : Paint.paper, in: shape)
+            .overlay(shape.strokeBorder(chosen ? Paint.tint : .clear, lineWidth: 1.6))
             .contentShape(.rect)
         }
         .buttonStyle(TouchStyle())
         .accessibilityIdentifier(id)
-        .accessibilityAddTraits(choice == answer ? .isSelected : [])
+        .accessibilityAddTraits(chosen ? .isSelected : [])
+    }
+
+    private func customEditor(entry: Entry, start: Date, finish: Date) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            DatePicker("Breakfast started", selection: $customTime, displayedComponents: .hourAndMinute)
+                .font(.rounded(.subheadline)).datePickerStyle(.compact)
+                .onChange(of: customTime) { _, _ in
+                    reply = ""
+                    clarification = nil
+                }
+            Hairline()
+            HStack(spacing: 10) {
+                TextField("Or type when you ate", text: $reply)
+                    .focused($typing).submitLabel(.done).accessibilityIdentifier("timeReply")
+                    .onSubmit {
+                        if !reply.trimmed.isEmpty { parseReply(entry: entry, start: start, finish: finish) }
+                    }
+                if !reply.trimmed.isEmpty {
+                    Button {
+                        typing = false
+                        parseReply(entry: entry, start: start, finish: finish)
+                    } label: {
+                        Image(systemName: "arrow.up.circle.fill").font(.title2)
+                            .foregroundStyle(Paint.tint).frame(width: 44, height: 44)
+                    }
+                    .accessibilityLabel("Review typed time").accessibilityIdentifier("parseTime")
+                }
+            }.frame(minHeight: 44)
+            if let clarification { Text(clarification).font(.footnote).foregroundStyle(Paint.dim) }
+        }.surface()
     }
 
     private func parseReply(entry: Entry, start: Date, finish: Date) {
         clarification = nil
         guard let proposal = model.diary.proposal(for: revision ?? request, reply: MealTimeLanguage.parse(reply)) else {
-            choice = nil
+            choice = .custom
             clarification = "Enter one time on \(entry.time.shortDay), like 07:45, or choose an option above."
             return
         }
@@ -173,11 +193,12 @@ struct TimingScreen: View {
         reply = ""
         guard case .at(let proposed) = proposal else { choice = .unknown; return }
         customTime = proposed
-        choice = proposed == start.offset(minutes: -15) ? .before :
-            proposed == finish.offset(minutes: 20) ? .after : .custom
+        if model.isDemo && proposed == start.offset(minutes: -15) { choice = .before }
+        else if model.isDemo && proposed == finish.offset(minutes: 20) { choice = .after }
+        else { choice = .custom }
     }
 
-    private func windowDescription(_ date: Date, _ start: Date, _ end: Date) -> String {
+    private func windowDescription(_ date: Date, _ start: Date, _ end: Date) -> String? {
         guard Calendar.current.isDate(date, inSameDayAs: start) else {
             return "This falls on a different day. Choose a time on \(start.shortDay)."
         }
@@ -189,7 +210,7 @@ struct TimingScreen: View {
         guard model.diary.readings(on: date).window(at: date) != nil else {
             return "I’ll save the time and wait for enough readings to compare this morning."
         }
-        return "Comparing \(date.clock) and \(date.offset(minutes: 120).clock). The save time stays on file."
+        return nil
     }
 
     private func confirm(_ time: Date?) {
@@ -236,6 +257,7 @@ struct TimingScreen: View {
             }
             Button("Change my answer") {
                 revision = model.diary.timingRequest(for: id, correction: true)
+                customTime = morning.time
                 choice = nil
                 withAnimation(reducedMotion ? nil : .easeInOut(duration: 0.2)) { committed = false }
             }

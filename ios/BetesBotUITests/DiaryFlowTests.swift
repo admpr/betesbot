@@ -113,6 +113,7 @@ final class DiaryFlowTests: XCTestCase {
     func testTypedTimingReplyIsReviewedBeforeSaving() {
         start()
         tap("breakfastCheck")
+        tap("otherTime")
         fill("timeReply", "I ate 15 minutes before training")
         tap("parseTime")
         XCTAssertTrue(app.buttons["confirmTime"].waitForExistence(timeout: 4))
@@ -156,8 +157,8 @@ final class DiaryFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["pairReply"].waitForExistence(timeout: 5))
         XCUIDevice.shared.system.open(link)
         tap("advanceDemo")
-        check("When did you start eating?")
-        XCTAssertFalse(app.buttons["confirmTime"].isEnabled)
+        check("When did you eat?")
+        XCTAssertFalse(app.buttons["confirmTime"].exists)
     }
 
     func testChatReplyCanBeReviewedOrDismissed() {
@@ -388,7 +389,7 @@ final class DiaryFlowTests: XCTestCase {
         capture("Diary")
         tap("breakfastCheck")
         capture("Timing")
-        XCTAssertFalse(app.buttons["confirmTime"].isEnabled)
+        XCTAssertFalse(app.buttons["confirmTime"].exists)
         tap("beforeTraining")
         capture("Before")
         tap("confirmTime")
