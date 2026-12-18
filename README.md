@@ -28,10 +28,11 @@ Tap the glucose card to inspect any recorded point. The palette button enables o
 - **Assistant** answers supported questions with local diary tools. On supported iPhones, Apple’s on-device language model can route unfamiliar wording to a read-only view. Calculations and write confirmations stay in the app.
 - **Insights** compares one saved breakfast and portion before or after morning workouts. Open either median to inspect its calculation. Review exclusions, pause the question or prepare a visit note.
 - **Private diary** is available from the sliders button on the Diary tab. Review a LibreView file or read workouts and carbohydrate samples from Apple Health before adding them. Source records stay unchanged. Local files use iOS file protection and are excluded from backup.
+- **[LibreLinkUp](docs/librelinkup.md)** is an optional, unofficial source for the private diary. With permission for automated access, BetesBot can check for recent readings about once a minute while the private diary is open. The app shows the measurement time and hides stale trends. The replay uses no account.
 
 The demo uses fictional records and a [staged photo](ios/Artwork/README.md). Camera or library selections in the demo are processed on the phone. The app does not upload diary data. It has no live Grok Bot, Mazed or blockchain connection. The [optional voice reply link](docs/demo-reply.md) only proposes an answer in the fictional diary.
 
-This prototype reviews recorded history. It provides no live glucose monitoring, predictions, emergency alerts, treatment recommendations or insulin dosing advice.
+Readings can be delayed or missing. Use the original glucose monitoring system for alarms and treatment decisions. BetesBot offers no emergency monitoring, predictions or dosing advice.
 
 ## Build and verify
 
@@ -53,6 +54,7 @@ Choose an installed simulator name if yours differs. The [unit tests](ios/BetesB
 | Comparisons and follow-up decisions | [BreakfastComparison](ios/BetesBot/Data/BreakfastComparison.swift) and [BreakfastReview](ios/BetesBot/Data/BreakfastReview.swift) |
 | Timing and corrections | [TimingScreen](ios/BetesBot/Assistant/TimingScreen.swift) and [MealTimeProposal](ios/BetesBot/Assistant/MealTimeProposal.swift) |
 | Read-only import handling | [LibreView](ios/BetesBot/Imports/LibreViewReader.swift) and [Apple Health](ios/BetesBot/Imports/AppleHealthReader.swift) |
+| Follower updates and privacy | [Client](ios/BetesBot/LibreClient), [session and diary](ios/BetesBot/Libre) and [synthetic test guide](docs/librelinkup.md) |
 | Local persistence and reminders | [DiaryStorage](ios/BetesBot/Data/DiaryStorage.swift) and [LogChecks](ios/BetesBot/Data/LogChecks.swift) |
 | Event requirements and entry decisions | [Grok Build Vienna](docs/hackathon.md) |
 

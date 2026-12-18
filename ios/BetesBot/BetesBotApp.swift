@@ -3,7 +3,6 @@ import SwiftUI
 @main
 struct BetesBotApp: App {
     @State private var model: AppModel
-    @Environment(\.scenePhase) private var phase
 
     init() {
         #if DEBUG
@@ -27,8 +26,20 @@ struct BetesBotApp: App {
 
 struct AppRoot: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.scenePhase) private var phase
     @Environment(\.dynamicTypeSize) private var type
     @State private var expandedCheckIn = false
+
+    private struct ObservationKey: Equatable {
+        let session: UUID
+        let refresh: Int
+    }
+
+    private var observed: ObservationKey? {
+        guard phase == .active, !model.isDemo, !model.loadFailed,
+              let key = model.diary.linkedKey else { return nil }
+        return ObservationKey(session: key, refresh: model.libre.refreshID)
+    }
 
     var body: some View {
         @Bindable var model = model
@@ -75,6 +86,12 @@ struct AppRoot: View {
                     }
                 }
             }
+        }
+        .onChange(of: phase) { _, value in
+            if value != .active { model.libre.pause() }
+        }
+        .task(id: observed) { [observed] in
+            if let observed { await model.libre.follow(key: observed.session, in: model) }
         }
         .modifier(PrivacyCover())
         .modifier(ErrorNotice(active: model.modal == nil))
@@ -162,6 +179,8 @@ private struct PageView: View {
         case .edit(let kind, let id): EntryEditor(kind: kind, id: id)
         case .photo: PhotoScreen()
         case .sources: SourcesScreen()
+        case .healthImport: SourcesScreen(healthOnly: true)
+        case .libre: LibreScreen()
         case .match(let id, let other): MatchScreen(mealID: id, nutritionID: other)
         case .reminders: ReminderSettingsScreen()
         case .breakfastReminder: BreakfastReminderScreen()

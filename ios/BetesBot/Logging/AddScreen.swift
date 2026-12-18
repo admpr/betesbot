@@ -33,7 +33,7 @@ struct AddScreen: View {
                     .accessibilityIdentifier("addPhoto").surface(padding: 12)
                 Footnote("Use the private diary for personal records.", icon: "lock")
             } else {
-                RowLink(icon: "square.and.arrow.down", title: "Import records", detail: "LibreView and Apple Health") {
+                RowLink(icon: "square.and.arrow.down", title: "Data sources", detail: "FreeStyle Libre and Apple Health") {
                     model.open(.sources)
                 }.accessibilityIdentifier("importRecords").surface(padding: 12)
             }

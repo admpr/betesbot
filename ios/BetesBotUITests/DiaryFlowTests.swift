@@ -427,6 +427,61 @@ final class DiaryFlowTests: XCTestCase {
         capture("Sources")
     }
 
+    private func startFollower(_ args: [String] = []) {
+        start(args)
+        tap("settings")
+        tap("switchDiary")
+        tap("firstImport")
+        tap("openLibre")
+        let signIn = app.buttons["signInLibre"]
+        XCTAssertTrue(signIn.waitForExistence(timeout: 4))
+        XCTAssertFalse(signIn.isEnabled)
+        capture("FollowerLogin")
+        let permission = app.switches["librePermission"].firstMatch
+        XCTAssertTrue(permission.waitForExistence(timeout: 3))
+        if !permission.isHittable { app.swipeUp() }
+        permission.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        fill("libreEmail", "test@example.invalid")
+        fill("librePassword", "sample")
+        if app.keyboards.buttons["Done"].firstMatch.exists { app.keyboards.buttons["Done"].firstMatch.tap() }
+        tap("signInLibre")
+        check("Sample profile")
+        capture("FollowerConfirm")
+        tap("confirmLibre")
+        XCTAssertTrue(app.buttons["openChart"].waitForExistence(timeout: 5))
+    }
+
+    func testFollowerIsPrivateAndCanDisconnect() {
+        startFollower()
+        let card = app.buttons["openChart"]
+        XCTAssertTrue(card.label.contains("LibreLinkUp"))
+        XCTAssertTrue(card.label.contains("Rising"))
+        capture("FreshReading")
+        tap("openChart")
+        tap("chartLibre")
+        check("Connected")
+        capture("FollowerStatus")
+        tap("refreshLibre")
+        tap("disconnectLibre")
+        tap("Disconnect and keep readings")
+        tap("Close")
+        XCTAssertTrue(card.waitForExistence(timeout: 4))
+        XCTAssertTrue(card.label.contains("Saved"))
+        XCTAssertFalse(card.label.contains("Rising"))
+        tap("settings")
+        tap("switchDiary")
+        XCTAssertTrue(app.buttons["breakfastCheck"].waitForExistence(timeout: 4))
+        XCTAssertFalse(card.label.contains("LibreLinkUp"))
+    }
+
+    func testDelayedFollowerDoesNotShowTrend() {
+        startFollower(["-delayed-fixture"])
+        let card = app.buttons["openChart"]
+        XCTAssertTrue(card.label.contains("Delayed"))
+        XCTAssertFalse(card.label.contains("Rising"))
+        capture("DelayedReading")
+    }
+
     func testReclassifyOneMealWithoutChangingTheTrace() {
         start()
         capture("Diary")

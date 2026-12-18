@@ -19,4 +19,6 @@ Only claim the Mazed challenge after demonstrating a working voice or video call
 3. Identify which tool or model handled each step. Label the prerecorded data and the local replay accurately. A replay alone does not demonstrate a live Grok or Mazed integration.
 4. Use the actual Git history to show when the app was built. Preserve branch merges, local tests and genuine author dates. Share only synthetic fixtures or screenshots. Never put health exports, credentials, provisioning profiles or personal conversations into a review bundle.
 
+The [optional LibreLinkUp connection](librelinkup.md) is separate from the judged replay. Demonstrate that flow with the simulated follower in the UI tests. It uses no Abbott account or real readings. The event’s allowance for existing APIs does not grant permission to access a third-party service.
+
 The public rules were checked on 18 December 2026. On-site instructions and the organizer’s confirmed submission channel take priority.

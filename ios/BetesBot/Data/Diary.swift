@@ -7,6 +7,7 @@ enum CheckResponse: String, Codable {
 struct Diary: Codable, Equatable {
     var entries: [Entry] = []
     var sensor: [Reading] = []
+    var libreLink: LibreLink?
     var recipes: [Recipe] = []
     var watch: BreakfastWatch?
     var notes = ""
