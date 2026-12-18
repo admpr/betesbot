@@ -3,7 +3,7 @@ import Foundation
 /// LibreView normally exports local device time without an offset. An account's
 /// date order can differ from the iPhone's region and from the export metadata.
 struct LibreTimestamp {
-    enum Order { case dayFirst, monthFirst }
+    enum Order: Sendable { case dayFirst, monthFirst }
 
     let dayFirst: Date?
     let monthFirst: Date?

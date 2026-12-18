@@ -9,6 +9,7 @@ final class DiaryLanguageTests: XCTestCase {
             ("What happened after breakfast today?", .breakfastToday),
             ("How much did my glucose change after breakfast this morning?", .breakfastToday),
             ("Keep checking my gym breakfasts", .compareBreakfasts),
+            ("Keep checking this", .compareBreakfasts),
             ("Compare breakfast before and after my workout", .compareBreakfasts),
             ("Gym days versus rest days", .unsupportedRestDays),
             ("Compare breakfasts on gym and non-gym days.", .unsupportedRestDays),

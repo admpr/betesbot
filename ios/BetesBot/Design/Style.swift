@@ -74,15 +74,18 @@ struct TouchStyle: ButtonStyle {
 struct ActionStyle: ButtonStyle {
     var secondary = false
     @Environment(\.isEnabled) private var enabled
+    @Environment(\.dynamicTypeSize) private var type
     func makeBody(configuration: Configuration) -> some View {
+        let shape = RoundedRectangle(cornerRadius: type.isAccessibilitySize ? 22 : 30, style: .continuous)
         configuration.label
             .font(.rounded(.headline, .bold))
             .multilineTextAlignment(.center)
+            .padding(.vertical, type.isAccessibilitySize ? 12 : 4)
             .frame(maxWidth: .infinity, minHeight: 52)
-            .padding(.horizontal, 12)
+            .padding(.horizontal, type.isAccessibilitySize ? 18 : 12)
             .foregroundStyle(secondary ? Paint.tint : Color.white)
-            .background(secondary ? Paint.sky : Paint.action, in: Capsule())
-            .contentShape(Capsule())
+            .background(secondary ? Paint.sky : Paint.action, in: shape)
+            .contentShape(shape)
             .opacity(enabled ? (configuration.isPressed ? 0.78 : 1) : 0.45)
     }
 }

@@ -2,15 +2,32 @@ import SwiftUI
 
 struct DiaryScreen: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reducedMotion
 
     var body: some View {
+        ScrollViewReader { reader in
+            content
+                .task(id: model.entryToReveal) {
+                    guard let id = model.entryToReveal else { return }
+                    await Task.yield()
+                    guard !Task.isCancelled, model.entryToReveal == id else { return }
+                    withAnimation(reducedMotion ? nil : .easeInOut(duration: 0.26)) {
+                        reader.scrollTo(id, anchor: .center)
+                    }
+                    model.entryToReveal = nil
+                }
+        }
+    }
+
+    private var content: some View {
         let entries = model.diary.entries(on: model.day)
         let samples = model.diary.readings(on: model.day)
-        ScrollView(showsIndicators: false) {
+        return ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 14) {
                 TopBar(title: title, dateButton: true)
                 DayStrip().padding(.horizontal, -5)
                 GlucoseCard(samples: samples, entries: entries)
+                if model.diary.breakfastReminder != nil { BreakfastPrompt() }
                 if model.diary.reminderMeal != nil {
                     TimelineView(.periodic(from: .now, by: 30)) { context in
                         if let check = model.diary.pendingCheck(now: context.date) {
@@ -49,7 +66,7 @@ struct DiaryScreen: View {
                     LazyVStack(spacing: 0) {
                         ForEach(entries) { entry in
                             if entry.id != entries.first?.id { Hairline().padding(.leading, 60) }
-                            EntryRow(entry: entry)
+                            EntryRow(entry: entry).id(entry.id)
                         }
                     }
                     .padding(.horizontal, 16)
@@ -82,32 +99,43 @@ struct GlucoseCard: View {
         VStack(alignment: .leading, spacing: 8) {
             if let last = samples.last {
                 let window = TraceWindow(day: model.day, samples: samples, hours: hours)
-                HStack(spacing: 6) {
-                    Image(systemName: "drop.fill").font(.footnote).foregroundStyle(Paint.blue)
-                    Text("Glucose").font(.rounded(.subheadline, .bold))
-                    Spacer(minLength: 4)
+                let stacked = type >= .xxxLarge
+                let header = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 7))
+                                     : AnyLayout(HStackLayout(spacing: 6))
+                header {
+                    HStack(spacing: 6) {
+                        Image(systemName: "drop.fill").font(.footnote).foregroundStyle(Paint.blue)
+                        Text("Glucose").font(.rounded(.subheadline, .bold))
+                    }
+                    if !stacked { Spacer(minLength: 4) }
                     Button { model.open(.chart) } label: {
                         HStack(spacing: 6) {
                             Text("\(last.source.name) · \(last.time.clock)")
-                                .font(.rounded(.footnote, .medium)).lineLimit(1).minimumScaleFactor(0.75)
+                                .font(.rounded(.footnote, .medium)).multilineTextAlignment(.leading)
+                                .fixedSize(horizontal: false, vertical: true)
                             Image(systemName: "arrow.up.left.and.arrow.down.right").font(.caption.weight(.semibold))
                         }
                         .foregroundStyle(Paint.dim)
-                        .padding(.vertical, 9).contentShape(.rect)
+                        .frame(minHeight: 44).contentShape(.rect)
                     }
-                    .buttonStyle(TouchStyle()).padding(.vertical, -8)
+                    .buttonStyle(TouchStyle()).padding(.vertical, stacked ? -4 : -11)
                     .accessibilityLabel("Open readings. Last recorded at \(last.time.clock) by \(last.source.name).")
                     .accessibilityIdentifier("openChart")
                 }
-                ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .center, spacing: 8) {
-                        readout(last)
-                        Spacer(minLength: 4)
-                        timeControl
-                    }
-                    VStack(alignment: .leading, spacing: 10) {
-                        readout(last)
-                        timeControl
+                if window.conflicts.contains(last.time) {
+                    Text("Readings disagree at \(last.time.clock)").font(.rounded(.headline, .bold))
+                    timeControl
+                } else {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(alignment: .center, spacing: 8) {
+                            readout(last)
+                            Spacer(minLength: 4)
+                            timeControl
+                        }
+                        VStack(alignment: .leading, spacing: 10) {
+                            readout(last)
+                            timeControl
+                        }
                     }
                 }
                 Button { model.open(.chart) } label: {
@@ -224,6 +252,7 @@ struct DiaryPrompt: View {
 struct PromptCard: View {
     let eyebrow: String
     let title: String
+    var subject: Entry?
     let action: () -> Void
     @Environment(\.dynamicTypeSize) private var type
 
@@ -231,7 +260,17 @@ struct PromptCard: View {
         Button(action: action) {
             HStack(spacing: 12) {
                 if !type.isAccessibilitySize {
-                    BotMark(size: 54, animated: true).padding(.leading, -3)
+                    if let subject {
+                        if subject.meal?.hasDemoPhoto == true {
+                            Image("Oats").resizable().scaledToFill().frame(width: 48, height: 48)
+                                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                .accessibilityHidden(true)
+                        } else {
+                            TileIcon(symbol: "fork.knife", color: Paint.orange, background: Paint.apricot)
+                        }
+                    } else {
+                        BotMark(size: 54, animated: true).padding(.leading, -3)
+                    }
                 }
                 VStack(alignment: .leading, spacing: 6) {
                     Text(eyebrow).font(.rounded(.footnote, .bold)).foregroundStyle(Paint.tint)

@@ -13,12 +13,12 @@ enum AppTab: String, CaseIterable {
 }
 
 enum Page: Hashable, Identifiable {
-    case calendar, settings, chart, add, notes, investigation, demo
+    case calendar, settings, chart, add, notes, investigation, reviews, demo
     case watch, range, meal(String?)
     case edit(LogKind, String?), photo, sources, match(String, String)
-    case reminders, recipes, useRecipe(String)
+    case reminders, breakfastReminder, markBreakfast(String, Double), recipes, useRecipe(String)
     case check(String), checkInjection(String), prepareNote
-    case record(String), timing(TimingRequest)
+    case record(String), timing(TimingRequest, proposal: MealTimeProposal? = nil)
     var id: Self { self }
 }
 
@@ -28,6 +28,7 @@ final class AppModel {
     private(set) var mode: DiaryMode
     var day: Date
     var tab = AppTab.diary
+    var entryToReveal: String?
     var modal: Page?
     var path: [Page] = []
     var message: String?
@@ -58,6 +59,11 @@ final class AppModel {
 
     var isDemo: Bool { mode == .demo }
 
+    func requestNotificationAccess() async -> Bool {
+        guard !isDemo, storage != nil else { return false }
+        return (try? await LogNotifications.requestAccess()) == true
+    }
+
     func open(_ route: Page) {
         if modal == nil {
             path = []
@@ -86,6 +92,12 @@ final class AppModel {
         self.tab = tab
     }
 
+    func reveal(_ entry: Entry) {
+        day = entry.time
+        entryToReveal = entry.id
+        show(.diary)
+    }
+
     func toast(_ text: String) {
         toastTask?.cancel()
         withAnimation(.easeOut(duration: 0.18)) { message = text }
@@ -101,29 +113,28 @@ final class AppModel {
         var copy = diary
         body(&copy)
         guard copy != diary else { return true }
-        if let reason, let watch = copy.watch, watch.status == .active, watch.id == diary.watch?.id {
-            let old = diary.comparison
-            let new = copy.comparison
-            if old != new {
-                copy.watch?.previous = old
-                copy.watch?.lastUpdate = .now
-                copy.watch?.explanation = reason
+        if let watch = copy.watch, watch.status == .active {
+            if let reason, watch.id == diary.watch?.id {
+                copy.recordReview(after: diary.comparison, trigger: reason)
+            } else if let last = diary.watch, last.status != .active,
+                      last.recipeID == watch.recipeID, last.servings == watch.servings, let frozen = last.frozen {
+                copy.recordReview(after: frozen, trigger: "You resumed your question.")
             }
         }
         copy.clearInvalidChecks()
         do {
             try storage?.write(copy, mode: mode)
-            let old = diary.reminderDates
+            let old = diary.notificationDates
             diary = copy
-            if old != copy.reminderDates, !isDemo, storage != nil {
-                let pending = copy.reminderDates
+            if old != copy.notificationDates, !isDemo, storage != nil {
+                let pending = copy.notificationDates
                 let previous = notificationTask
                 notificationTask = Task { [weak self] in
                     await previous?.value
                     do { try await LogNotifications.sync(from: old, to: pending) }
                     catch {
                         if self?.mode == .personal {
-                            self?.error = "Your record is saved. The log check will only be shown inside the diary."
+                            self?.error = "Your changes are saved. The reminder will only appear inside the diary."
                         }
                     }
                 }
@@ -141,6 +152,7 @@ final class AppModel {
             if storage != nil { UserDefaults.standard.set(mode.rawValue, forKey: "diaryMode") }
             self.mode = mode
             conversation = []
+            entryToReveal = nil
             diary = next
             day = next.demoDay ?? .now
             message = nil
@@ -154,6 +166,7 @@ final class AppModel {
     func resetDemo(staged: Bool) {
         guard isDemo, change(nil, { $0 = DemoDiary.make(staged: staged) }) else { return }
         conversation = []
+        entryToReveal = nil
         day = diary.demoDay ?? .now
         show(.diary)
     }

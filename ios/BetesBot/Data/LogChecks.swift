@@ -48,6 +48,7 @@ extension Diary {
 
     mutating func clearInvalidChecks(now: Date = .now) {
         reminderDates = reminderDates.filter { isValidCheck($0.key, due: $0.value, now: now, calendar: .current) }
+        if !hasBreakfastReminder(now: now) { breakfastReminder = nil }
     }
 
     @discardableResult
@@ -69,12 +70,12 @@ extension Diary {
 
 enum LogNotifications {
     static func requestAccess() async throws -> Bool {
-        try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
+        try await UNUserNotificationCenter.current().requestAuthorization(options: .alert)
     }
 
     static func sync(from old: [String: Date], to new: [String: Date]) async throws {
         let center = UNUserNotificationCenter.current()
-        let removed = old.compactMap { id, date in new[id] != date ? "log-check." + id : nil }
+        let removed = old.compactMap { id, date in new[id] != date ? id : nil }
         if !removed.isEmpty {
             center.removePendingNotificationRequests(withIdentifiers: removed)
             center.removeDeliveredNotifications(withIdentifiers: removed)
@@ -82,9 +83,9 @@ enum LogNotifications {
         for (id, due) in new where old[id] != due && due > .now {
             let content = UNMutableNotificationContent()
             content.title = "Diary check-in"
-            content.body = "There’s a log entry to review."
+            content.body = id == BreakfastReminder.notificationID ? "Time for your morning diary reminder." : "There’s a log entry to review."
             let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, due.timeIntervalSinceNow), repeats: false)
-            let request = UNNotificationRequest(identifier: "log-check." + id, content: content, trigger: trigger)
+            let request = UNNotificationRequest(identifier: id, content: content, trigger: trigger)
             try await center.add(request)
         }
     }

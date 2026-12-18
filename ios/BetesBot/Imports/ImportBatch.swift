@@ -47,7 +47,7 @@ extension Diary {
         entries.append(contentsOf: additions.entries)
         if !additions.sensor.isEmpty {
             sensor.append(contentsOf: additions.sensor)
-            sensor.sort { $0.time < $1.time }
+            sensor.sort(by: Reading.ordered)
         }
         return additions.sensor.count + additions.entries.count
     }

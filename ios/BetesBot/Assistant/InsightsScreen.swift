@@ -26,6 +26,16 @@ struct InsightsScreen: View {
                         PromptCard(eyebrow: "Check \(pending.time.shortDay)", title: "When did you start breakfast?") {
                             model.openTiming(pending.id)
                         }
+                    } else if let latest = watch.reviews?.first {
+                        LatestReview(event: latest)
+                    }
+                    if model.diary.shouldOfferBreakfastReminder() {
+                        let count = model.diary.missingBreakfastTimes()
+                        RowLink(icon: "sunrise.fill", title: "Mark breakfast tomorrow?",
+                                detail: "The time was unclear on \(count) mornings this week. Choose a one-time reminder.",
+                                color: Paint.orange, fill: Paint.apricot) {
+                            model.open(.breakfastReminder)
+                        }.surface(padding: 15)
                     }
                     VStack(spacing: 0) {
                         RowLink(icon: "chart.bar.xaxis", title: "See the evidence",
@@ -39,6 +49,12 @@ struct InsightsScreen: View {
                             model.open(.watch)
                         }
                         .accessibilityIdentifier("manageWatch")
+                        if let latest = watch.reviews?.first, model.diary.pendingMorning != nil {
+                            Hairline()
+                            RowLink(icon: "clock.arrow.circlepath", title: "Review history", detail: latest.decision.title) {
+                                model.open(.reviews)
+                            }.accessibilityIdentifier("reviewHistory")
+                        }
                     }.surface(padding: 15)
                 } else {
                     VStack(alignment: .leading, spacing: 15) {
@@ -84,14 +100,8 @@ struct InvestigationScreen: View {
                 }
                 ComparisonCard(report: report, previous: watch.previous)
                 Text(report.summary).font(.rounded(.body, .semibold)).padding(.horizontal, 3)
-                if let reason = watch.explanation {
-                    VStack(alignment: .leading, spacing: 9) {
-                        Label("What changed", systemImage: "arrow.triangle.2.circlepath").font(.rounded(.headline, .bold))
-                        Text(reason).foregroundStyle(Paint.dim)
-                        if let previous = watch.previous {
-                            Text(previousExplanation(previous, report)).font(.subheadline).foregroundStyle(Paint.dim)
-                        }
-                    }.surface(Paint.sky)
+                if let latest = watch.reviews?.first {
+                    LatestReview(event: latest)
                 }
                 if !report.included.isEmpty {
                     SectionHeading("Included (\(report.included.count))") {
@@ -121,16 +131,6 @@ struct InvestigationScreen: View {
         .sheetTitle("Evidence")
     }
 
-    private func previousExplanation(_ old: Comparison, _ current: Comparison) -> String {
-        if let pending = current.pending {
-            return "The entry on \(pending.time.shortDay) has a save time, but no confirmed meal time. I left it out while I wait for your answer."
-        }
-        if let last = current.excluded.first(where: { !old.excluded.contains($0) }) {
-            return "\(last.time.shortDay) was left out. \(last.outcome.rawValue)."
-        }
-        if old.included.count == current.included.count { return "I rechecked \(current.included.count) mornings." }
-        return "The comparison went from \(old.included.count) to \(current.included.count) mornings."
-    }
 }
 
 extension Diary {
@@ -173,6 +173,13 @@ struct WatchScreen: View {
                         }
                     }
                 }.surface()
+                if watch.status == .active && !model.isDemo {
+                    RowLink(icon: "sunrise.fill", title: "Breakfast time reminder",
+                            detail: model.diary.hasBreakfastReminder() ? "Scheduled once" : "Optional reminder for tomorrow",
+                            color: Paint.orange, fill: Paint.apricot) {
+                        model.open(.breakfastReminder)
+                    }.surface(padding: 15).accessibilityIdentifier("breakfastReminder")
+                }
             }
             if model.diary.recipes.isEmpty {
                 Footnote("Save a meal as a recipe to follow future breakfasts.", icon: "bookmark")

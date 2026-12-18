@@ -62,9 +62,10 @@ struct AppRoot: View {
                         .padding(.horizontal, 20)
                         .padding(.bottom, 4)
                         .background(alignment: .bottom) {
-                            LinearGradient(colors: [Paint.canvas.opacity(0), Paint.canvas.opacity(0.94), Paint.canvas],
+                            LinearGradient(colors: [Paint.canvas.opacity(0), Paint.canvas.opacity(0.83), Paint.canvas],
                                            startPoint: .top, endPoint: .bottom)
-                                .frame(height: 116).ignoresSafeArea(edges: .bottom).allowsHitTesting(false)
+                                .frame(maxWidth: .infinity).frame(height: 94)
+                                .ignoresSafeArea(edges: .bottom).allowsHitTesting(false)
                         }
                     }
                     if let message = model.message {
@@ -136,8 +137,9 @@ private struct PageView: View {
         case .settings: SettingsScreen()
         case .chart: ChartDetails()
         case .record(let id): RecordScreen(id: id)
-        case .timing(let request): TimingScreen(request: request)
+        case .timing(let request, let proposal): TimingScreen(request: request, proposal: proposal)
         case .investigation: InvestigationScreen()
+        case .reviews: ReviewHistoryScreen()
         case .demo: DemoScreen()
         case .add: AddScreen()
         case .notes: NoteScreen()
@@ -150,6 +152,8 @@ private struct PageView: View {
         case .sources: SourcesScreen()
         case .match(let id, let other): MatchScreen(mealID: id, nutritionID: other)
         case .reminders: ReminderSettingsScreen()
+        case .breakfastReminder: BreakfastReminderScreen()
+        case .markBreakfast(let recipe, let amount): MealEditor(id: nil, initialRecipeID: recipe, breakfastAmount: amount)
         case .recipes: RecipeScreen()
         case .useRecipe(let recipeID): MealEditor(id: nil, initialRecipeID: recipeID)
         case .check(let id): LogCheckScreen(id: id)

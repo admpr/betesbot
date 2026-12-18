@@ -87,7 +87,7 @@ struct AssistantScreen: View {
     }
 
     private var welcome: some View {
-        VStack(spacing: 18) {
+        VStack(spacing: 16) {
             VStack(spacing: 8) {
                 ZStack {
                     Circle().fill(.radialGradient(colors: [Paint.sky, Paint.canvas.opacity(0)],
@@ -95,15 +95,16 @@ struct AssistantScreen: View {
                         .frame(width: 170, height: 170)
                     Glint().fill(Paint.blue.opacity(0.65)).frame(width: 13, height: 16).offset(x: -57, y: -16)
                     Glint().fill(Paint.blue.opacity(0.45)).frame(width: 9, height: 12).offset(x: 54, y: 25)
-                    BotMark(size: 101, animated: true)
+                    BotMark(size: 94, animated: true)
                 }
-                .frame(height: 120)
+                .frame(height: 108)
                 Text("Ask about your day").font(.rounded(.title, .bold)).tracking(-0.7)
-                Label("Answers from this diary · On device", systemImage: "lock")
+                Label("Answers stay on this iPhone", systemImage: "lock")
                     .font(.rounded(.footnote, .medium)).foregroundStyle(Paint.dim)
-            }.frame(maxWidth: .infinity).padding(.vertical, 8)
+            }.frame(maxWidth: .infinity).padding(.vertical, 5)
             if let pending = model.diary.pendingMorning {
-                PromptCard(eyebrow: "One detail missing", title: "Check your breakfast time") {
+                PromptCard(eyebrow: "One detail missing", title: "Check your breakfast time",
+                           subject: model.diary.entry(pending.id)) {
                     model.openTiming(pending.id)
                 }.accessibilityIdentifier("assistantCheck")
             }
@@ -119,7 +120,7 @@ struct AssistantScreen: View {
                             Spacer(minLength: 0)
                             Image(systemName: "arrow.up.left").font(.caption.weight(.bold)).foregroundStyle(Paint.faint)
                         }
-                        .frame(maxWidth: .infinity, minHeight: 55, alignment: .leading)
+                        .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
                         .padding(.vertical, 4)
                         .contentShape(.rect)
                     }.buttonStyle(TouchStyle()).accessibilityIdentifier("ask.\(i)")
@@ -172,7 +173,7 @@ struct AssistantScreen: View {
                 ReadingPair(start: first, finish: last).surface()
             }
             if let report = reply.report { ComparisonCard(report: report) }
-            if case .timing(let request) = reply.page, !model.diary.canAnswer(request) {
+            if case .timing(let request, _) = reply.page, !model.diary.canAnswer(request) {
                 Label("Check-in closed", systemImage: "checkmark.circle")
                     .font(.rounded(.subheadline)).foregroundStyle(Paint.dim)
             } else if let link = reply.link {
@@ -203,6 +204,11 @@ struct AssistantScreen: View {
         draft = ""
         pending = prompt
         request = Task {
+            if let reply = model.diary.mealTimeAnswer(to: prompt, following: model.conversation.last?.response) {
+                model.conversation.append(Exchange(prompt: prompt, response: reply, usedModel: false))
+                pending = nil
+                return
+            }
             let result = await DiaryLanguage.classify(prompt)
             guard !Task.isCancelled, mode == model.mode else { return }
             let answer = model.diary.answer(for: result.intent)

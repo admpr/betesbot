@@ -1,9 +1,31 @@
 import SwiftUI
 
+enum TraceSelection: Equatable {
+    case reading(Reading)
+    case missing(Date)
+    case conflict(Date)
+
+    var time: Date {
+        switch self {
+        case .reading(let item): item.time
+        case .missing(let time), .conflict(let time): time
+        }
+    }
+
+    var label: String {
+        switch self {
+        case .reading(let item): "\(item.time.clock), \(item.mmol.oneDecimal) millimoles per liter"
+        case .missing(let time): "\(time.clock), no reading here"
+        case .conflict(let time): "\(time.clock), readings disagree"
+        }
+    }
+}
+
 struct TraceWindow {
     let start: Date
     let end: Date
     let samples: [Reading]
+    let conflicts: Set<Date>
     let low: Double
     let high: Double
     let ticks: [Double]
@@ -18,8 +40,12 @@ struct TraceWindow {
         start = begin
         end = hours == 24 ? tomorrow : stop
         let range = begin...end
-        let selected = samples.filter { range.contains($0.time) }
+        let selected = samples.filter { range.contains($0.time) }.sorted(by: Reading.ordered)
         self.samples = selected
+        let duplicates = Dictionary(grouping: selected, by: \.time).filter { $0.value.count > 1 }
+        conflicts = Set(duplicates.compactMap { date, readings in
+            readings.contains(where: { $0.mmol != readings.first?.mmol }) ? date : nil
+        })
         let smallest = selected.map(\.mmol).min() ?? 4
         let largest = selected.map(\.mmol).max() ?? 10
         let step = max(2, ceil((largest - smallest + 1) / 4))
@@ -35,18 +61,34 @@ struct TraceWindow {
     func x(_ date: Date, width: CGFloat) -> CGFloat { date.timeIntervalSince(start) / duration * width }
     func y(_ value: Double, height: CGFloat) -> CGFloat { (high - value) / (high - low) * height }
 
+    func selection(near date: Date) -> TraceSelection {
+        let target = min(end, max(start, date))
+        guard let item = samples.min(by: { abs($0.time.timeIntervalSince(target)) < abs($1.time.timeIntervalSince(target)) }),
+              abs(item.time.timeIntervalSince(target)) <= 600 else { return .missing(target) }
+        if conflicts.contains(item.time) { return .conflict(item.time) }
+        return .reading(item)
+    }
+
     func nearest(to date: Date) -> Reading? {
-        samples.min { abs($0.time.timeIntervalSince(date)) < abs($1.time.timeIntervalSince(date)) }
+        if case .reading(let item) = selection(near: date) { return item }
+        return nil
     }
 
     var pieces: [[Reading]] {
         var segments: [[Reading]] = []
+        var skipConnection = false
         for point in samples {
-            if let last = segments.last?.last, point.time.timeIntervalSince(last.time) <= 1200 {
+            if conflicts.contains(point.time) {
+                skipConnection = true
+                continue
+            }
+            if let last = segments.last?.last, last.time == point.time { continue }
+            if let last = segments.last?.last, !skipConnection, point.time.timeIntervalSince(last.time) <= 1200 {
                 segments[segments.count - 1].append(point)
             } else {
                 segments.append([point])
             }
+            skipConnection = false
         }
         return segments
     }
@@ -63,8 +105,8 @@ struct GlucosePlot: View {
     var entries: [Entry] = []
     var focus: ClosedRange<Date>?
     var height: CGFloat = 142
-    var onInspect: ((Reading?) -> Void)?
-    @State private var selected: Reading?
+    var selected: TraceSelection?
+    var onInspect: ((TraceSelection) -> Void)?
 
     private var markers: [Entry] {
         var dates: [Date] = []
@@ -134,14 +176,24 @@ struct GlucosePlot: View {
                                 cursor(in: &context, point: CGPoint(x: x(nearest.time), y: y(nearest.mmol)))
                             }
                         }
-                    } else if let last = window.samples.last {
+                    } else if let last = window.samples.last, !window.conflicts.contains(last.time), selected == nil {
                         let p = CGPoint(x: x(last.time), y: y(last.mmol))
                         dot(in: &context, at: p, radius: 10, color: Paint.blue.opacity(0.16))
                         dot(in: &context, at: p, radius: 6, color: Paint.paper)
                         dot(in: &context, at: p, radius: 4.3)
                     }
-                    if let selected {
-                        cursor(in: &context, point: CGPoint(x: x(selected.time), y: y(selected.mmol)))
+                    for point in window.samples where window.conflicts.contains(point.time) {
+                        let location = CGPoint(x: x(point.time), y: y(point.mmol))
+                        dot(in: &context, at: location, radius: 4.5, color: Paint.orange)
+                        dot(in: &context, at: location, radius: 2.5, color: Paint.paper)
+                    }
+                    if case .reading(let item) = selected {
+                        cursor(in: &context, point: CGPoint(x: x(item.time), y: y(item.mmol)))
+                    } else if let selected {
+                        var rule = Path()
+                        rule.move(to: CGPoint(x: x(selected.time), y: 0))
+                        rule.addLine(to: CGPoint(x: x(selected.time), y: height))
+                        context.stroke(rule, with: .color(Paint.dim), style: StrokeStyle(lineWidth: 1.3, dash: [4, 4]))
                     }
                 }
                 .frame(width: width + 20, height: height)
@@ -163,26 +215,23 @@ struct GlucosePlot: View {
                         .foregroundStyle(Paint.faint)
                         .position(x: index == 0 ? 16 : width * Double(index) / 4, y: height + 12)
                 }
-                if onInspect != nil {
+                if let onInspect {
+                    let inspect: (CGFloat) -> Void = { point in
+                        let date = window.start.addingTimeInterval(point / width * window.duration)
+                        let result = window.selection(near: date)
+                        if selected != result { onInspect(result) }
+                    }
                     Rectangle().fill(.clear).contentShape(.rect).frame(width: width, height: height)
-                        .gesture(DragGesture(minimumDistance: 6).onChanged { gesture in
-                            let date = window.start.addingTimeInterval(gesture.location.x / width * window.duration)
-                            let sample = window.nearest(to: date)
-                            if selected?.id != sample?.id {
-                                selected = sample
-                                onInspect?(sample)
-                            }
-                        }.onEnded { _ in
-                            selected = nil
-                            onInspect?(nil)
-                        })
+                        .gesture(DragGesture(minimumDistance: 6).onChanged { inspect($0.location.x) })
+                        .simultaneousGesture(SpatialTapGesture().onEnded { inspect($0.location.x) })
                 }
             }
         }
         .frame(height: height + 23)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Glucose history")
-        .accessibilityValue("\(window.samples.count) readings, \(window.start.clock) to \(window.end.clock), \(window.gaps.count) gaps")
+        .accessibilityValue(selected?.label ?? "\(window.samples.count) readings, \(window.start.clock) to \(window.end.clock), \(window.gaps.count) gaps")
+        .modifier(AdjustableTrace(window: window, selected: selected, inspect: onInspect))
     }
 
     /// Interpolating cubic with a slope cap. A peak stays at the recorded value.
@@ -218,6 +267,27 @@ struct GlucosePlot: View {
     private func dot(in context: inout GraphicsContext, at point: CGPoint, radius: CGFloat, color: Color = Paint.blue) {
         let rect = CGRect(x: point.x - radius, y: point.y - radius, width: radius * 2, height: radius * 2)
         context.fill(Path(ellipseIn: rect), with: .color(color))
+    }
+}
+
+private struct AdjustableTrace: ViewModifier {
+    let window: TraceWindow
+    let selected: TraceSelection?
+    let inspect: ((TraceSelection) -> Void)?
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if let inspect {
+            content.accessibilityAdjustableAction { direction in
+                let anchor = selected?.time ?? window.end
+                let point: Reading?
+                switch direction {
+                case .increment: point = window.samples.first { $0.time > anchor }
+                case .decrement: point = window.samples.last { $0.time < anchor }
+                @unknown default: point = nil
+                }
+                if let point { inspect(window.selection(near: point.time)) }
+            }
+        } else { content }
     }
 }
 

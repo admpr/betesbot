@@ -90,7 +90,10 @@ final class DiaryFlowTests: XCTestCase {
         tap("saveEntry")
         tap("confirmInjection")
         XCTAssertTrue(app.buttons["addEntry"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Fictional'")).firstMatch.exists)
+        let injection = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Fictional'")).firstMatch
+        XCTAssertTrue(injection.waitForExistence(timeout: 4))
+        capture("ConfirmedLog")
+        XCTAssertTrue(injection.isHittable)
     }
 
     func testAssistantClosesOldFollowUpAfterUnknown() {
@@ -116,6 +119,58 @@ final class DiaryFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["confirmTime"].label.contains("07:45"))
         tap("confirmTime")
         check("The difference disappeared")
+    }
+
+    func testChatReplyCanBeReviewedOrDismissed() {
+        start()
+        tap("tab.Assistant")
+        fill("assistantQuery", "I ate 20 minutes after training")
+        tap("sendQuestion")
+        check("I understood 09:20")
+        capture("ChatReply")
+        tap("answerAction")
+        check("Review your answer")
+        XCTAssertTrue(app.buttons["confirmTime"].label.contains("09:20"))
+        tap("Close")
+        tap("tab.Diary")
+        XCTAssertTrue(app.buttons["breakfastCheck"].waitForExistence(timeout: 5))
+    }
+
+    func testFictionalRangeExamplesCanBeAddedToTheNote() {
+        start()
+        tap("tab.Insights")
+        tap("rangeReview")
+        tap("demoRange")
+        tap("runReview")
+        check("readings outside")
+        capture("RangeReview")
+        tap("rangeToNote")
+        check("Review of available readings")
+        capture("RangeNote")
+        tap("saveNote")
+    }
+
+    func testLoggingWorkoutGlucoseAndEditingVisitQuestions() {
+        start()
+        tap("addEntry")
+        tap("addWorkout")
+        fill("workoutName", "Cycling")
+        fill("duration", "35")
+        tap("saveEntry")
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Cycling'")).firstMatch.waitForExistence(timeout: 5))
+        tap("addEntry")
+        tap("addGlucose")
+        fill("glucoseValue", "6,3")
+        tap("saveEntry")
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Glucose reading'")).firstMatch.waitForExistence(timeout: 5))
+        tap("tab.Insights")
+        tap("visitNote")
+        fill("visitQuestions", "Ask about breakfast.")
+        tap("saveNote")
+        tap("visitNote")
+        let questions = app.descendants(matching: .any).matching(identifier: "visitQuestions").firstMatch
+        XCTAssertTrue(questions.waitForExistence(timeout: 4))
+        XCTAssertTrue((questions.value as? String)?.contains("Ask about breakfast") == true)
     }
 
     func testPhotoToVisitNote() {
@@ -144,6 +199,11 @@ final class DiaryFlowTests: XCTestCase {
         tap("syncEighth")
         check("Breakfast before or after training?")
         capture("Eighth")
+        tap("reviewHistory")
+        check("How the answer evolved")
+        check("An earlier breakfast arrived")
+        check("Asked about meal time")
+        capture("History")
     }
 
     func testAssistantOpensAnException() {
@@ -171,6 +231,22 @@ final class DiaryFlowTests: XCTestCase {
         tap("toggleWatch")
         tap("tab.Diary")
         XCTAssertFalse(app.buttons["breakfastCheck"].exists)
+    }
+
+    func testInspectTheMiddleChanges() {
+        start()
+        tap("tab.Insights")
+        tap("median.breakfast")
+        check("The middle change is")
+        capture("OddMedian")
+        tap("median.breakfast")
+        tap("tab.Diary")
+        tap("breakfastCheck")
+        tap("beforeTraining")
+        tap("confirmTime")
+        tap("median.breakfast")
+        check("The middle changes")
+        capture("EvenMedian")
     }
 
     func testPrivateModeDoesNotDisplayDemoRecords() {
@@ -219,6 +295,14 @@ final class DiaryFlowTests: XCTestCase {
         tap("openChart")
         check("Glucose history")
         capture("Glucose")
+        let plot = app.descendants(matching: .any).matching(identifier: "interactivePlot").firstMatch
+        XCTAssertTrue(plot.waitForExistence(timeout: 4))
+        plot.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.45)).tap()
+        tap("resetPlot")
+        tap("24h")
+        plot.coordinate(withNormalizedOffset: CGVector(dx: 0.72, dy: 0.45)).tap()
+        check("No reading here")
+        capture("Gap")
         tap("Close")
         tap("chooseDay")
         check("Choose a day")

@@ -8,8 +8,7 @@ struct BreakfastWatch: Codable, Equatable {
     var status = Status.active
     var frozen: Comparison?
     var previous: Comparison?
-    var explanation: String?
-    var lastUpdate: Date?
+    var reviews: [BreakfastReview]?
 
     mutating func setStatus(_ status: Status, report: Comparison) {
         self.status = status
@@ -63,9 +62,20 @@ struct Comparison: Codable, Equatable {
     var pending: Morning? { mornings.first { $0.outcome == .timeNeeded } }
     var first: Double? { median(for: .breakfastFirst) }
     var second: Double? { median(for: .workoutFirst) }
+    var mediansMatch: Bool {
+        guard let first, let second else { return false }
+        return abs(first - second) < 0.001
+    }
 
     func values(for order: Morning.Outcome) -> [Double] {
         mornings.filter { $0.outcome == order }.compactMap(\.change)
+    }
+
+    func orderedMornings(for order: Morning.Outcome) -> [Morning] {
+        mornings.filter { $0.outcome == order && $0.change != nil }.sorted { a, b in
+            if a.change == b.change { return a.time < b.time }
+            return (a.change ?? 0) < (b.change ?? 0)
+        }
     }
 
     func median(for order: Morning.Outcome) -> Double? {
@@ -79,7 +89,7 @@ struct Comparison: Codable, Equatable {
         guard let first, let second else {
             return "I need at least one morning in each group to compare them."
         }
-        if abs(first - second) < 0.001 {
+        if mediansMatch {
             return "The median two-hour change was \(first.change) mmol/L in both groups."
         }
         return "The median two-hour change was \(first.change) mmol/L with breakfast first and \(second.change) mmol/L with a workout first."
@@ -107,6 +117,7 @@ extension Diary {
         let all = visibleEntries
         let allBreakfasts = all.filter { $0.meal?.period == .breakfast }
         let breakfasts = allBreakfasts.filter { $0.meal?.recipeID == watch.recipeID }
+        guard !breakfasts.isEmpty else { return Comparison() }
         let workouts = all.filter { $0.workoutEnd != nil && calendar.component(.hour, from: $0.time) < 12 }
         let glucose = Dictionary(grouping: readings) { calendar.startOfDay(for: $0.time) }
         let groups = Dictionary(grouping: allBreakfasts) { calendar.startOfDay(for: $0.time) }
@@ -159,7 +170,7 @@ extension Diary {
     @discardableResult
     mutating func answer(_ request: TimingRequest, time: Date?) -> Bool {
         guard canAnswer(request), let entry = entry(request.id),
-              time.map({ Calendar.current.isDate($0, inSameDayAs: entry.time) }) ?? true else { return false }
+              time.map({ Calendar.current.isDate($0, inSameDayAs: entry.time) && (demoDay != nil || $0 <= .now) }) ?? true else { return false }
         setMealTime(request.id, to: time)
         return true
     }

@@ -49,6 +49,13 @@ struct ReminderSettingsScreen: View {
                 }.buttonStyle(ActionStyle(secondary: true))
             }
             Footnote("Only new meals logged within an hour qualify. Imports and corrections never start a check. A missing entry doesn’t mean an injection was missed.", icon: "lock")
+            if !model.isDemo, model.diary.watch?.status == .active {
+                RowLink(icon: "sunrise.fill", title: "Breakfast time reminder",
+                        detail: model.diary.hasBreakfastReminder() ? "Scheduled once" : "Mark the start of breakfast tomorrow",
+                        color: Paint.orange, fill: Paint.apricot) {
+                    model.open(.breakfastReminder)
+                }.surface(padding: 15)
+            }
         }
         .onAppear { choice = model.diary.reminderMeal ?? .breakfast }
         .sheetTitle("Diary reminders")
@@ -58,7 +65,7 @@ struct ReminderSettingsScreen: View {
         guard !model.isDemo else { return }
         requesting = true
         Task {
-            let granted = (try? await LogNotifications.requestAccess()) == true
+            let granted = await model.requestNotificationAccess()
             guard !model.isDemo else { return }
             requesting = false
             inAppOnly = !granted

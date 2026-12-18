@@ -87,9 +87,8 @@ struct TopBar: View {
                 HStack(spacing: 5) {
                     Image(systemName: model.isDemo ? "play.circle.fill" : "lock.fill")
                         .font(.system(size: 13, weight: .semibold))
-                    if !type.isAccessibilitySize {
-                        Text(model.isDemo ? "Demo" : "Private").font(.rounded(.caption, .bold))
-                    }
+                    Text(model.isDemo ? "Demo" : "Private").font(.rounded(.caption, .bold))
+                        .dynamicTypeSize(...DynamicTypeSize.xxLarge).fixedSize()
                 }
                 .foregroundStyle(model.isDemo ? Paint.tint : Paint.green)
                 .padding(.horizontal, 11)
@@ -116,6 +115,7 @@ struct TopBar: View {
 
     var heading: some View {
         Text(title).font(.rounded(.largeTitle, .bold)).tracking(-1.1)
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             .lineLimit(1).minimumScaleFactor(0.62).foregroundStyle(Paint.ink)
     }
 }
@@ -159,10 +159,32 @@ struct DayStrip: View {
             }
         }
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .contentShape(.rect)
+        .simultaneousGesture(DragGesture(minimumDistance: 24).onEnded { gesture in
+            let drag = gesture.translation
+            guard abs(drag.width) > max(45, 1.8 * abs(drag.height)) else { return }
+            moveWeek(drag.width > 0 ? -1 : 1)
+        })
+        .accessibilityScrollAction { edge in
+            if edge == .leading { moveWeek(-1) }
+            if edge == .trailing { moveWeek(1) }
+        }
         .onChange(of: model.day) { _, value in
             if !days.contains(where: { calendar.isDate($0, inSameDayAs: value) }) { anchor = value }
         }
         .sensoryFeedback(.selection, trigger: model.day)
+    }
+
+    private func moveWeek(_ count: Int) {
+        let current = anchor ?? model.day
+        let latest = calendar.startOfDay(for: max(.now, model.diary.demoDay ?? .now))
+        let next = min(calendar.startOfDay(for: current.shifted(days: 7 * count)), latest)
+        guard !calendar.isDate(next, inSameDayAs: current) else { return }
+        let offset = calendar.dateComponents([.day], from: calendar.startOfDay(for: current), to: next).day ?? 0
+        withAnimation(reduced ? nil : .snappy(duration: 0.28)) {
+            anchor = next
+            model.day = model.day.shifted(days: offset)
+        }
     }
 }
 

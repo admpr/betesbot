@@ -95,7 +95,7 @@ extension Diary {
             let explanation = meal.timing == .unknown ? "The meal time is unknown." : "That’s the save time. I don’t know when you ate."
             return DiaryAnswer("\(name) was saved on \(date)\(nutrition). \(workout) \(explanation)",
                                link: request != nil ? "Check meal time" : "Review breakfast",
-                               page: request.map(Page.timing) ?? .record(item.id))
+                               page: request.map { .timing($0) } ?? .record(item.id))
         }
         let info = "\(name) on \(date)\(nutrition). \(workout)"
         guard let (start, end) = readings(on: day).window(at: item.time) else {
