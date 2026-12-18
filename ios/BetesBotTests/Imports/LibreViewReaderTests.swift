@@ -114,6 +114,13 @@ final class LibreViewReaderTests: XCTestCase {
         XCTAssertThrowsError(try parse(mixed)) {
             XCTAssertEqual($0 as? LibreViewReader.Failure, .conflictingDates)
         }
+        let dayFirst = try LibreViewReader.parse(Data(ambiguous.utf8), calendar: utc, dateOrder: .dayFirst)
+        let monthFirst = try LibreViewReader.parse(Data(ambiguous.utf8), calendar: utc, dateOrder: .monthFirst)
+        XCTAssertEqual(dayFirst.readings.first?.time, try Date("2025-02-01T08:15:00Z", strategy: .iso8601))
+        XCTAssertEqual(monthFirst.readings.first?.time, try Date("2025-01-02T08:15:00Z", strategy: .iso8601))
+        XCTAssertThrowsError(try LibreViewReader.parse(Data(mixed.utf8), calendar: utc, dateOrder: .dayFirst)) {
+            XCTAssertEqual($0 as? LibreViewReader.Failure, .conflictingDates)
+        }
         let same = try parse("\(header)\n04/04/2025 08:15,0,6,")
         XCTAssertEqual(same.readings.first?.time, try Date("2025-04-04T08:15:00Z", strategy: .iso8601))
     }

@@ -7,6 +7,7 @@ struct SourcesScreen: View {
     @State private var busy = false
     @State private var days = 30
     @State private var preview: ImportBatch?
+    @State private var unclearDates: URL?
     @State private var error: String?
     @State private var task: Task<Void, Never>?
 
@@ -16,6 +17,24 @@ struct SourcesScreen: View {
                 ContentUnavailableView("Private diary only", systemImage: "lock")
             } else if let preview {
                 review(preview)
+            } else if let url = unclearDates {
+                VStack(alignment: .leading, spacing: 10) {
+                    TileIcon(symbol: "calendar.badge.questionmark", size: 52)
+                    Text("Which date comes first?").font(.rounded(.title, .bold))
+                    Text("This export could be read two ways. Check the date format in LibreView before choosing.")
+                        .foregroundStyle(Paint.dim)
+                }
+                VStack(spacing: 0) {
+                    RowLink(icon: "calendar", title: "Day first", detail: "04/05 means 4 May") {
+                        loadFile(url, order: .dayFirst)
+                    }
+                    Hairline()
+                    RowLink(icon: "calendar", title: "Month first", detail: "04/05 means April 5") {
+                        loadFile(url, order: .monthFirst)
+                    }
+                }.surface(padding: 15)
+                Footnote("You’ll review the dates and record count before saving. No records have been added.")
+                Button("Cancel import") { unclearDates = nil }.buttonStyle(ActionStyle(secondary: true))
             } else {
                 VStack(alignment: .leading, spacing: 9) {
                     Text("Bring your records together").font(.rounded(.title, .bold)).tracking(-0.65)
@@ -28,7 +47,7 @@ struct SourcesScreen: View {
                 if busy { ProgressView("Reading records…").frame(maxWidth: .infinity).padding(.vertical, 8) }
                 VStack(alignment: .leading, spacing: 14) {
                     Label("LibreView", systemImage: "drop.fill").font(.rounded(.title3, .bold))
-                    Text("Choose a glucose CSV from LibreView. The times will use this iPhone’s time zone. This isn’t a live connection.")
+                    Text("Choose a glucose CSV from LibreView. Times use this iPhone’s time zone (\(TimeZone.current.identifier)). This isn’t a live connection.")
                         .font(.subheadline).foregroundStyle(Paint.dim)
                     if let last = model.diary.sensor.last {
                         Text("History through \(last.time.longDay), \(last.time.clock)")
@@ -77,7 +96,7 @@ struct SourcesScreen: View {
                 if !fresh.sensor.isEmpty {
                     LabeledContent("Glucose readings", value: "\(fresh.sensor.count)")
                     if let first = fresh.sensor.first, let last = fresh.sensor.last {
-                        Text("\(first.time.longDay), \(first.time.clock) – \(last.time.longDay), \(last.time.clock)")
+                        Text("\(first.time.formatted(date: .abbreviated, time: .shortened)) – \(last.time.formatted(date: .abbreviated, time: .shortened))")
                             .font(.subheadline).foregroundStyle(Paint.dim)
                     }
                 }
@@ -124,8 +143,9 @@ struct SourcesScreen: View {
         }
     }
 
-    private func loadFile(_ url: URL) {
+    private func loadFile(_ url: URL, order: LibreTimestamp.Order? = nil) {
         guard !model.isDemo else { return }
+        unclearDates = nil
         busy = true
         error = nil
         task = Task {
@@ -134,12 +154,16 @@ struct SourcesScreen: View {
                 let result = try await Task.detached(priority: .userInitiated) {
                     let granted = url.startAccessingSecurityScopedResource()
                     defer { if granted { url.stopAccessingSecurityScopedResource() } }
+                    if let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize,
+                       size > 64 * 1024 * 1024 { throw FileError.tooLarge }
                     let data = try Data(contentsOf: url, options: [.mappedIfSafe])
                     guard data.count <= 64 * 1024 * 1024 else { throw FileError.tooLarge }
-                    return try ImportBatch.libre(LibreViewReader.parse(data))
+                    return try ImportBatch.libre(LibreViewReader.parse(data, dateOrder: order))
                 }.value
                 guard !Task.isCancelled, !model.isDemo else { return }
                 preview = result
+            } catch LibreViewReader.Failure.ambiguousDates {
+                if !Task.isCancelled, !model.isDemo { unclearDates = url }
             } catch let failure as LibreViewReader.Failure {
                 self.error = failure.localizedDescription
             } catch FileError.tooLarge {

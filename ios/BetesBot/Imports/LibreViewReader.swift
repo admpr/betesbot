@@ -33,7 +33,7 @@ enum LibreViewReader {
 
     /// Interprets device time in the supplied time zone, always using the
     /// Gregorian calendar. Call off the main thread for large exports.
-    static func parse(_ data: Data, calendar: Calendar = .current) throws -> GlucoseImport {
+    static func parse(_ data: Data, calendar: Calendar = .current, dateOrder: LibreTimestamp.Order? = nil) throws -> GlucoseImport {
         var local = Calendar(identifier: .gregorian)
         local.timeZone = calendar.timeZone
         let format = LibreTimestamp.Format(calendar: local)
@@ -50,6 +50,7 @@ enum LibreViewReader {
                   let stamp = LibreTimestamp(row[header.time].trimmingCharacters(in: .whitespaces),
                                              format: format) else { continue }
             if let evidence = stamp.evidence {
+                if let dateOrder, dateOrder != evidence { throw Failure.conflictingDates }
                 if orders.values.contains(where: { $0 != evidence }) { throw Failure.conflictingDates }
                 orders[stamp.separator] = evidence
             }
@@ -61,7 +62,7 @@ enum LibreViewReader {
         var readings: [ImportedGlucose] = []
         var seen = Set<String>()
         for item in pending {
-            guard let time = try item.stamp.date(using: orders[item.stamp.separator]) else { continue }
+            guard let time = try item.stamp.date(using: orders[item.stamp.separator] ?? dateOrder) else { continue }
             // Stable across row order, serial number changes and formatting. Keep
             // historic and scan events distinct even when timestamps coincide.
             let key = "\(item.kind.rawValue)|\(time.timeIntervalSince1970)|\(item.mmol)"
@@ -71,7 +72,7 @@ enum LibreViewReader {
             }
         }
         guard !readings.isEmpty else { throw Failure.noReadings }
-        readings.sort { $0.time < $1.time }
+        readings.sort { $0.time == $1.time ? $0.id < $1.id : $0.time < $1.time }
         return GlucoseImport(readings: readings, skippedRows: count - readings.count)
     }
 
