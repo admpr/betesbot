@@ -1,5 +1,59 @@
-<img src="assets/icon.svg" width="64" height="64" alt="">
+<img src="ios/Artwork/BetesBot.svg" width="72" height="72" alt="BetesBot">
 
 # BetesBot
 
-Created in [T3 Code](https://t3.codes).
+**Breakfast was logged at 09:30. When was it eaten?**
+
+BetesBot is an iPhone diary for people with type 1 diabetes. It brings meals, workouts and glucose history together. When the time a person ate could change a comparison, the assistant asks. Every answer can be traced back to the original records.
+
+<p>
+  <img src="docs/images/diary.jpg" width="32%" alt="Diary showing glucose history, a breakfast saved at 09:30 and a workout at 08:00">
+  <img src="docs/images/check-in.jpg" width="32%" alt="The breakfast time selected for review, fifteen minutes before training">
+  <img src="docs/images/comparison.jpg" width="32%" alt="The selected two-hour interval on the original trace and matching group medians">
+</p>
+
+## Try it in a minute
+
+Open [BetesBot.xcodeproj](ios/BetesBot.xcodeproj) in Xcode. Choose the **BetesBot** scheme and an iPhone simulator, then press **Run**. The first launch opens a fictional diary. No account, health permissions, network connection or API key is needed for the replay.
+
+1. Tap **Did you eat before or after the gym?** Choose **07:45** and confirm. The highlighted readings run from 07:45 to 09:45. Both group medians are now +1.4 mmol/L.
+2. Tap **Change my answer** and choose **09:20**. The same sensor trace now supplies a different pair of readings. Open **Review visit note** to see the revised draft.
+3. For the full story, tap **Demo → Start from the photo → Reset demo**. [Follow the walkthrough](docs/walkthrough.md) to link one jar of oats, add the workout, import history and review a late sync.
+
+Tap the glucose card to inspect any recorded point. The palette button enables optional colors for a chosen range. Labels and VoiceOver distinguish readings below, within and above that range. Private mode starts with no limits.
+
+## What runs on the phone
+
+- **Diary** records meals, reusable portions, workouts, glucose and confirmed injections. Open an entry to see its source and corrections. Optional reminders check the log without assuming an injection was missed.
+- **Assistant** answers supported questions with local diary tools. On supported iPhones, Apple’s on-device language model can route unfamiliar wording to a read-only view. Calculations and write confirmations stay in the app.
+- **Insights** compares one saved breakfast and portion before or after morning workouts. Open either median to inspect its calculation. Review exclusions, pause the question or prepare a visit note.
+- **Private diary** is available from the sliders button on the Diary tab. Review a LibreView file or read workouts and carbohydrate samples from Apple Health before adding them. Source records stay unchanged. Local files use iOS file protection and are excluded from backup.
+
+The demo uses fictional records and a [staged photo](ios/Artwork/README.md). Camera or library selections in the demo are processed on the phone. The app does not upload diary data. It has no live Grok Bot, Mazed or blockchain connection. The [optional voice reply link](docs/demo-reply.md) only proposes an answer in the fictional diary.
+
+This prototype reviews recorded history. It provides no live glucose monitoring, predictions, emergency alerts, treatment recommendations or insulin dosing advice.
+
+## Build and verify
+
+The minimum deployment target is **iOS 18**. The project uses Apple frameworks and has no external package installation step. Development used Xcode 27.2 and iOS 26.3 simulators. On a physical phone, select your development team, keep the HealthKit capability and use development signing. Team settings and signing materials stay out of version control.
+
+```sh
+xcodebuild -project ios/BetesBot.xcodeproj -scheme BetesBot \
+  -destination 'platform=iOS Simulator,name=iPhone 17 Pro' \
+  -parallel-testing-enabled NO test
+```
+
+Choose an installed simulator name if yours differs. The [unit tests](ios/BetesBotTests) use synthetic fixtures. The [UI tests](ios/BetesBotUITests/DiaryFlowTests.swift) use an isolated in-memory diary.
+
+## Review the implementation
+
+| Area | Start here |
+| --- | --- |
+| Synthetic records and expected outcomes | [DemoDiary](ios/BetesBot/Data/DemoDiary.swift) |
+| Comparisons and follow-up decisions | [BreakfastComparison](ios/BetesBot/Data/BreakfastComparison.swift) and [BreakfastReview](ios/BetesBot/Data/BreakfastReview.swift) |
+| Timing and corrections | [TimingScreen](ios/BetesBot/Assistant/TimingScreen.swift) and [MealTimeProposal](ios/BetesBot/Assistant/MealTimeProposal.swift) |
+| Read-only import handling | [LibreView](ios/BetesBot/Imports/LibreViewReader.swift) and [Apple Health](ios/BetesBot/Imports/AppleHealthReader.swift) |
+| Local persistence and reminders | [DiaryStorage](ios/BetesBot/Data/DiaryStorage.swift) and [LogChecks](ios/BetesBot/Data/LogChecks.swift) |
+| Event requirements and entry decisions | [Grok Build Vienna](docs/hackathon.md) |
+
+Use `git log --first-parent --oneline main` for the feature merges and `git log --graph --oneline --all` for the individual commits.
