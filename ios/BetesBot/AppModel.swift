@@ -18,7 +18,7 @@ enum Page: Hashable, Identifiable {
     case edit(LogKind, String?), photo, sources, match(String, String)
     case reminders, breakfastReminder, markBreakfast(String, Double), recipes, useRecipe(String)
     case check(String), checkInjection(String), prepareNote
-    case record(String), timing(TimingRequest)
+    case record(String), timing(TimingRequest, proposal: MealTimeProposal? = nil)
     var id: Self { self }
 }
 

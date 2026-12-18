@@ -170,7 +170,7 @@ extension Diary {
     @discardableResult
     mutating func answer(_ request: TimingRequest, time: Date?) -> Bool {
         guard canAnswer(request), let entry = entry(request.id),
-              time.map({ Calendar.current.isDate($0, inSameDayAs: entry.time) }) ?? true else { return false }
+              time.map({ Calendar.current.isDate($0, inSameDayAs: entry.time) && (demoDay != nil || $0 <= .now) }) ?? true else { return false }
         setMealTime(request.id, to: time)
         return true
     }

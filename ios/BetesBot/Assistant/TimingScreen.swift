@@ -5,6 +5,7 @@ struct TimingScreen: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reducedMotion
     let request: TimingRequest
+    var proposal: MealTimeProposal?
     private var id: String { request.id }
     @State private var revision: TimingRequest?
     @State private var loaded = false
@@ -42,6 +43,9 @@ struct TimingScreen: View {
             if !loaded {
                 loaded = true
                 customTime = morning?.time ?? model.day.at(8)
+                if let proposal, let workout = morning?.workout, let finish = workout.workoutEnd {
+                    use(proposal, start: workout.time, finish: finish)
+                }
             }
         }
         .sensoryFeedback(.selection, trigger: choice)
@@ -60,11 +64,12 @@ struct TimingScreen: View {
     private func editor(entry: Entry, workout: Entry, finish: Date) -> some View {
         let start = workout.time
         let time = selectedTime(workout: workout, finish: finish)
+        let valid = time.map { Calendar.current.isDate($0, inSameDayAs: entry.time) && (model.isDemo || $0 <= .now) } ?? true
         let before = start.offset(minutes: -15)
         let after = finish.offset(minutes: 20)
         return SheetBody {
             VStack(alignment: .leading, spacing: 7) {
-                Text("When did you start eating?")
+                Text(proposal != nil && revision == nil ? "Review your answer" : "When did you start eating?")
                     .font(.rounded(.title, .bold)).tracking(-0.7)
                 Text("\(entry.details.title) · Saved at \(entry.original.time.clock)")
                     .font(.body).foregroundStyle(Paint.dim).fixedSize(horizontal: false, vertical: true)
@@ -121,7 +126,7 @@ struct TimingScreen: View {
                 Button(choice == .unknown ? "Keep time unknown" : time.map { "Confirm \($0.clock)" } ?? "Confirm time") {
                     confirm(time)
                 }
-                .buttonStyle(ActionStyle()).disabled(choice == nil)
+                .buttonStyle(ActionStyle()).disabled(choice == nil || !valid)
                 .accessibilityIdentifier("confirmTime")
                 .padding(.horizontal, 20).padding(.vertical, 10)
                 .background(Paint.canvas)
@@ -158,32 +163,27 @@ struct TimingScreen: View {
 
     private func parseReply(entry: Entry, start: Date, finish: Date) {
         clarification = nil
-        let proposed: Date
-        switch MealTimeLanguage.parse(reply) {
-        case .minutesBefore(let minutes): proposed = start.offset(minutes: -minutes)
-        case .minutesAfter(let minutes): proposed = finish.offset(minutes: minutes)
-        case .clock(let hour, let minute): proposed = entry.time.at(hour, minute)
-        case .unknown: choice = .unknown; reply = ""; return
-        case .needsClarification:
+        guard let proposal = model.diary.proposal(for: revision ?? request, reply: MealTimeLanguage.parse(reply)) else {
             choice = nil
-            clarification = "Please enter a time like 07:45 or choose an option above."
+            clarification = "Enter one time on \(entry.time.shortDay), like 07:45, or choose an option above."
             return
         }
-        guard Calendar.current.isDate(proposed, inSameDayAs: entry.time) else {
-            choice = nil
-            clarification = "That’s on another day. Check the time or edit the original meal."
-            return
-        }
+        use(proposal, start: start, finish: finish)
+    }
+
+    private func use(_ proposal: MealTimeProposal, start: Date, finish: Date) {
+        reply = ""
+        guard case .at(let proposed) = proposal else { choice = .unknown; return }
         customTime = proposed
         choice = proposed == start.offset(minutes: -15) ? .before :
             proposed == finish.offset(minutes: 20) ? .after : .custom
-        reply = ""
     }
 
     private func windowDescription(_ date: Date, _ start: Date, _ end: Date) -> String {
         guard Calendar.current.isDate(date, inSameDayAs: start) else {
             return "This falls on a different day. Choose a time on \(start.shortDay)."
         }
+        if !model.isDemo && date > .now { return "Choose a time in the past." }
         if date >= start && date < end { return "During training. This morning will be left out." }
         if Calendar.current.component(.hour, from: date) >= 12 {
             return "This time is after the morning window. I’ll save the time and leave this meal out."

@@ -118,6 +118,58 @@ final class DiaryFlowTests: XCTestCase {
         check("The difference disappeared")
     }
 
+    func testChatReplyCanBeReviewedOrDismissed() {
+        start()
+        tap("tab.Assistant")
+        fill("assistantQuery", "I ate 20 minutes after training")
+        tap("sendQuestion")
+        check("I understood 09:20")
+        capture("ChatReply")
+        tap("answerAction")
+        check("Review your answer")
+        XCTAssertTrue(app.buttons["confirmTime"].label.contains("09:20"))
+        tap("Close")
+        tap("tab.Diary")
+        XCTAssertTrue(app.buttons["breakfastCheck"].waitForExistence(timeout: 5))
+    }
+
+    func testFictionalRangeExamplesCanBeAddedToTheNote() {
+        start()
+        tap("tab.Insights")
+        tap("rangeReview")
+        tap("demoRange")
+        tap("runReview")
+        check("readings outside")
+        capture("RangeReview")
+        tap("rangeToNote")
+        check("Review of available readings")
+        capture("RangeNote")
+        tap("saveNote")
+    }
+
+    func testLoggingWorkoutGlucoseAndEditingVisitQuestions() {
+        start()
+        tap("addEntry")
+        tap("addWorkout")
+        fill("workoutName", "Cycling")
+        fill("duration", "35")
+        tap("saveEntry")
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Cycling'")).firstMatch.waitForExistence(timeout: 5))
+        tap("addEntry")
+        tap("addGlucose")
+        fill("glucoseValue", "6,3")
+        tap("saveEntry")
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Glucose reading'")).firstMatch.waitForExistence(timeout: 5))
+        tap("tab.Insights")
+        tap("visitNote")
+        fill("visitQuestions", "Ask about breakfast.")
+        tap("saveNote")
+        tap("visitNote")
+        let questions = app.descendants(matching: .any).matching(identifier: "visitQuestions").firstMatch
+        XCTAssertTrue(questions.waitForExistence(timeout: 4))
+        XCTAssertTrue((questions.value as? String)?.contains("Ask about breakfast") == true)
+    }
+
     func testPhotoToVisitNote() {
         start(["-staged"])
         tap("demoPrompt")

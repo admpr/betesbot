@@ -2,6 +2,29 @@ import XCTest
 @testable import BetesBot
 
 final class DiaryAnswerTests: XCTestCase {
+    func testChatCorrectionIsOnlyAProposalForTheOriginalQuestion() throws {
+        var diary = DemoDiary.make()
+        let unchanged = diary
+        let day = try XCTUnwrap(diary.demoDay)
+        let prior = diary.answer(for: .breakfastToday)
+        let request = try XCTUnwrap(diary.timingRequest(for: DemoDiary.photoID))
+        let correction = "After the gym. Wait, that’s when I logged it. I ate 15 minutes before training."
+        let answer = diary.mealTimeAnswer(to: correction, following: prior)
+        XCTAssertEqual(answer?.page, .timing(request, proposal: .at(day.at(7, 45))))
+        XCTAssertEqual(diary.mealTimeAnswer(to: "I can’t remember", following: prior)?.page,
+                       .timing(request, proposal: .unknown))
+        XCTAssertEqual(diary.mealTimeAnswer(to: "I ate 20 minutes after training", following: nil)?.page,
+                       .timing(request, proposal: .at(day.at(9, 20))))
+        XCTAssertNil(diary.mealTimeAnswer(to: "I can’t remember", following: nil))
+        XCTAssertNil(diary.mealTimeAnswer(to: "I ate at 07:45 or 09:20", following: prior))
+        XCTAssertNil(diary.proposal(for: request, reply: .minutesBefore(600)))
+        XCTAssertNil(diary.proposal(for: request, reply: .clock(hour: 24, minute: 0)))
+        XCTAssertEqual(diary, unchanged)
+        XCTAssertTrue(diary.answer(request, time: nil))
+        XCTAssertNil(diary.mealTimeAnswer(to: correction, following: prior)?.page)
+        XCTAssertNil(diary.proposal(for: request, reply: .clock(hour: 9, minute: 20)))
+    }
+
     func testReadPromptsUseTheActualDiary() throws {
         var diary = DemoDiary.make()
         let before = diary

@@ -173,7 +173,7 @@ struct AssistantScreen: View {
                 ReadingPair(start: first, finish: last).surface()
             }
             if let report = reply.report { ComparisonCard(report: report) }
-            if case .timing(let request) = reply.page, !model.diary.canAnswer(request) {
+            if case .timing(let request, _) = reply.page, !model.diary.canAnswer(request) {
                 Label("Check-in closed", systemImage: "checkmark.circle")
                     .font(.rounded(.subheadline)).foregroundStyle(Paint.dim)
             } else if let link = reply.link {
@@ -204,6 +204,11 @@ struct AssistantScreen: View {
         draft = ""
         pending = prompt
         request = Task {
+            if let reply = model.diary.mealTimeAnswer(to: prompt, following: model.conversation.last?.response) {
+                model.conversation.append(Exchange(prompt: prompt, response: reply, usedModel: false))
+                pending = nil
+                return
+            }
             let result = await DiaryLanguage.classify(prompt)
             guard !Task.isCancelled, mode == model.mode else { return }
             let answer = model.diary.answer(for: result.intent)

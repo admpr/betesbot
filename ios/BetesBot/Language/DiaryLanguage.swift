@@ -83,6 +83,9 @@ private struct Request {
             return .explainComparison
         }
 
+        if says("keep checking this", "keep checking it", "follow this question", "follow this breakfast") {
+            return .compareBreakfasts
+        }
         if breakfast {
             let yesterday = has("yesterday", "yesterdays")
             let today = has("today", "todays") || says("this morning")
