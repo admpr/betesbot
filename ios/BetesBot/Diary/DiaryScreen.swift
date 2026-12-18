@@ -177,6 +177,7 @@ struct GlucoseCard: View {
                                     connected: model.diary.linkedKey != nil, conflict: conflict) : nil
             let zone = conflict || status?.fresh == false ? nil : model.diary.zone(for: latest)
             let number = latest.displayValue(in: model.diary.chartRange)
+            let capHeight = UIFont.systemFont(ofSize: numberSize, weight: .semibold).capHeight
             Button { model.open(.chart) } label: {
                 VStack(alignment: .leading, spacing: compact ? 8 : 13) {
                     // The reading and its source share one row. Both align on the top edge of their capitals.
@@ -202,7 +203,7 @@ struct GlucoseCard: View {
                             }
                             .lineLimit(1).minimumScaleFactor(0.65)
                             .alignmentGuide(.capTop) {
-                                $0[.firstTextBaseline] - UIFont.systemFont(ofSize: numberSize, weight: .semibold).capHeight
+                                $0[.firstTextBaseline] - capHeight
                             }
                         }
                         if type < .xxxLarge { Spacer(minLength: 0) }
@@ -263,7 +264,8 @@ struct DiaryPrompt: View {
     var body: some View {
         let diary = model.diary
         if let pending = diary.pendingMorning, Calendar.current.isDate(pending.time, inSameDayAs: model.day) {
-            PromptCard(title: "Did you eat before or after the gym?",
+            PromptCard(eyebrow: model.demoAI.state == .ask ? "Grok Bot" : nil,
+                       title: "Did you eat before or after the gym?",
                        action: { model.openTiming(pending.id) })
                 .accessibilityIdentifier("breakfastCheck")
         } else if model.isDemo, let day = diary.demoDay, Calendar.current.isDate(day, inSameDayAs: model.day),
@@ -279,7 +281,8 @@ struct DiaryPrompt: View {
         } else if let watch = diary.watch, watch.status == .active,
                   let morning = diary.comparison.mornings.first(where: { Calendar.current.isDate($0.time, inSameDayAs: model.day) }),
                   morning.outcome != .timeUnknown {
-            PromptCard(eyebrow: "Gym breakfasts", title: resultText(morning), action: { model.open(.investigation) })
+            PromptCard(eyebrow: model.demoAI.state == .update ? "Grok Bot" : "Gym breakfasts",
+                       title: resultText(morning), action: { model.open(.investigation) })
         }
     }
 

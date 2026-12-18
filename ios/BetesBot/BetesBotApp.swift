@@ -185,6 +185,7 @@ private struct PageView: View {
         case .investigation: InvestigationScreen()
         case .reviews: ReviewHistoryScreen()
         case .demo: DemoScreen()
+        case .demoAI: DemoAISetupScreen()
         case .demoReply: DemoReplyScreen()
         case .add: AddScreen()
         case .notes: NoteScreen()

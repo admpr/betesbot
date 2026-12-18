@@ -1,0 +1,6 @@
+*
+!Dockerfile
+!server.mjs
+!schema.mjs
+!chat.mjs
+!bot.mjs

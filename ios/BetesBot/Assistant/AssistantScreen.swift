@@ -17,7 +17,8 @@ struct AssistantScreen: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            TopBar(title: "Assistant").padding(.horizontal, 20)
+            TopBar(title: model.demoAI.chatEnabled ? "\(model.demoAI.chatName) · Demo" : "Assistant")
+                .padding(.horizontal, 20)
             ScrollViewReader { reader in
                 ScrollView(showsIndicators: false) {
                     VStack(alignment: .leading, spacing: 22) {
@@ -25,7 +26,8 @@ struct AssistantScreen: View {
                             welcome
                         } else {
                             HStack {
-                                Label("On this iPhone", systemImage: "lock")
+                                Label(model.demoAI.chatEnabled ? "Fictional diary" : "Local mode",
+                                      systemImage: model.demoAI.chatEnabled ? "sparkles" : "lock")
                                     .font(.rounded(.footnote)).foregroundStyle(Paint.dim)
                                 Spacer()
                                 Button("Clear chat") {
@@ -141,7 +143,7 @@ struct AssistantScreen: View {
 
     private var composer: some View {
         HStack(alignment: .bottom, spacing: 8) {
-            TextField("Ask BetesBot", text: $draft, axis: .vertical)
+            TextField(model.demoAI.chatEnabled ? "Ask about the demo" : "Ask BetesBot", text: $draft, axis: .vertical)
                 .lineLimit(1...4).padding(.leading, 10).padding(.vertical, 9)
                 .focused($focused)
                 .accessibilityLabel("Ask BetesBot").accessibilityIdentifier("assistantQuery")
@@ -172,9 +174,11 @@ struct AssistantScreen: View {
         return VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
                 BotMark(size: 32)
-                Text("BetesBot").font(.rounded(.headline, .bold))
+                Text(exchange.providerName ?? "BetesBot").font(.rounded(.headline, .bold))
                 Spacer()
-                if exchange.usedModel {
+                if exchange.localFallback {
+                    Text("Local · AI unavailable").font(.rounded(.caption)).foregroundStyle(Paint.dim)
+                } else if exchange.usedModel {
                     Text("On-device model").font(.rounded(.caption)).foregroundStyle(Paint.dim)
                 }
             }
@@ -209,21 +213,12 @@ struct AssistantScreen: View {
     private func send(_ text: String) {
         let prompt = text.trimmed
         guard !prompt.isEmpty, pending == nil else { return }
-        let mode = model.mode
         focused = false
         draft = ""
         pending = prompt
         request = Task {
-            if let reply = model.diary.mealTimeAnswer(to: prompt, following: model.conversation.last?.response) {
-                model.conversation.append(Exchange(prompt: prompt, response: reply, usedModel: false))
-                pending = nil
-                return
-            }
-            let result = await DiaryLanguage.classify(prompt)
-            guard !Task.isCancelled, mode == model.mode else { return }
-            let answer = model.diary.answer(for: result.intent)
-            model.conversation.append(Exchange(prompt: prompt, response: answer, usedModel: result.usedModel))
-            pending = nil
+            await model.askAssistant(prompt)
+            if !Task.isCancelled { pending = nil }
         }
     }
 }

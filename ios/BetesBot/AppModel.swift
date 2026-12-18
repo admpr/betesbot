@@ -14,7 +14,7 @@ enum AppTab: String, CaseIterable {
 }
 
 enum Page: Hashable, Identifiable {
-    case calendar, chart, add, notes, investigation, reviews, demo, demoReply
+    case calendar, chart, add, notes, investigation, reviews, demo, demoReply, demoAI
     case watch, range, libre, healthImport, meal(String?)
     case edit(LogKind, String?), photo, sources, match(String, String)
     case reminders, breakfastReminder, markBreakfast(String, Double), recipes, useRecipe(String)
@@ -29,6 +29,7 @@ final class AppModel {
     private(set) var mode: DiaryMode
     let libre: LibreFeed
     let health: HealthSync
+    let demoAI = DemoAgent()
     var day: Date
     var tab = AppTab.diary
     var entryToReveal: String?
@@ -147,7 +148,10 @@ final class AppModel {
             try storage?.write(copy, mode: mode)
             let old = diary.notificationDates
             if diary.healthLink != nil && copy.healthLink == nil { health.invalidate() }
+            let refreshBot = isDemo && demoAI.botEnabled &&
+                (diary.watch?.id != copy.watch?.id || diary.comparison != copy.comparison)
             diary = copy
+            if refreshBot { demoAI.review(copy) }
             if old != copy.notificationDates, !isDemo, storage != nil {
                 let pending = copy.notificationDates
                 let previous = notificationTask
@@ -174,6 +178,7 @@ final class AppModel {
             if storage != nil { UserDefaults.standard.set(mode.rawValue, forKey: "diaryMode") }
             libre.invalidate()
             health.invalidate()
+            demoAI.disconnect()
             self.mode = mode
             conversation = []
             entryToReveal = nil

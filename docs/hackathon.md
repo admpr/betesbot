@@ -16,7 +16,7 @@ Only claim the Mazed challenge after demonstrating a working voice or video call
 
 1. Show the real iPhone flow, including a morning the assistant leaves out and one that contradicts the apparent pattern.
 2. Let the judge change the time eaten. Open the source readings and show how the comparison and visit note change.
-3. Identify which tool or model handled each step. Label the prerecorded data and the local replay accurately. A replay alone does not demonstrate a live Grok or Mazed integration.
+3. Identify each provider. [Interactive chat](../backend/README.md) can use OpenAI or Grok. The [Grok Bot routine](grok-bot.md) is a separate integration. Only claim a live Bot review after a successful tool submission. Label the fictional replay and any local fallback. Confirm the overall track’s provider requirements with the organizers.
 4. Use the actual Git history to show when the app was built. Preserve branch merges, local tests and genuine author dates. Share only synthetic fixtures or screenshots. Never put health exports, credentials, provisioning profiles or personal conversations into a review bundle.
 
 The [optional LibreLinkUp connection](librelinkup.md) is separate from the judged replay. Demonstrate that flow with the simulated follower in the UI tests. It uses no Abbott account or real readings. The event’s allowance for existing APIs does not grant permission to access a third-party service.

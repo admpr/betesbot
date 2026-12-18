@@ -90,6 +90,11 @@ struct DemoScreen: View {
                         .accessibilityIdentifier("advanceDemo")
                 }.surface(padding: 15)
                 VStack(spacing: 0) {
+                    RowLink(icon: "sparkles", title: model.demoAI.client == nil ? "Connect AI" : "AI connection",
+                            detail: model.demoAI.client == nil ? nil : model.demoAI.summary) {
+                        model.open(.demoAI)
+                    }.accessibilityIdentifier("demoAISetup")
+                    Hairline()
                     if step == .answer {
                         RowLink(icon: "waveform", title: "Receive a demo reply") {
                             model.open(.demoReply)

@@ -4,8 +4,8 @@ The iPhone app accepts a one-time link from a teammate’s demo. A link can fill
 
 ## For the person running the demo
 
-1. Start in **Demo diary**. If the check-in has already been answered, tap **Demo → Reset to check-in → Reset demo**. This only replaces the fictional diary.
-2. Tap **Demo → Receive a demo reply**. Copy the eight-character code. Switch to the other app on this iPhone, leaving this screen open.
+1. Start in **Demo diary**. If the check-in has already been answered, tap **Settings → Demo controls → Reset to check-in → Reset demo**. This only replaces the fictional diary.
+2. Tap **Settings → Demo controls → Receive a demo reply**. Copy the eight-character code. Switch to the other app on this iPhone, leaving this screen open.
 3. Use a fictional breakfast and a consenting participant. In the voice demo, read back the final time and wait for confirmation. If the participant corrects themselves, discard the earlier answer.
 4. Open the link below on this same iPhone. Check the timeline, change the answer if needed, then confirm. Leaving the review without confirming keeps the diary unchanged.
 
@@ -31,6 +31,6 @@ If exactly one simulator is booted, try the following with the code currently sh
 xcrun simctl openurl booted 'betesbot://demo/breakfast?v=1&code=ABCDEFGH&answer=0920'
 ```
 
-The code is valid for up to ten minutes, for one proposed answer. Replacing it, closing the invitation, resetting the demo or restarting the app invalidates it. A paused or changed question also invalidates the response. A rejected or dismissed reply cannot change the comparison. If a browser blocks a custom link, return to **Demo → Answer check-in** and enter the final answer manually.
+The code is valid for up to ten minutes, for one proposed answer. Replacing it, closing the invitation, resetting the demo or restarting the app invalidates it. A paused or changed question also invalidates the response. A rejected or dismissed reply cannot change the comparison. If a browser blocks a custom link, return to **Settings → Demo controls → Answer check-in** and enter the final answer manually.
 
 The code helps pair screens. It does not authenticate a caller. Custom URL schemes are visible to the operating system and can be registered by other apps. This route is limited to fictional data. BetesBot starts no call, sends no request and has no access to the teammate’s server. A successful link test verifies the iPhone portion only. Demonstrate a real end-to-end Mazed call separately before claiming the voice integration.
