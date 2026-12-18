@@ -39,6 +39,7 @@ extension Diary {
 
 struct NoteScreen: View {
     @Environment(AppModel.self) private var model
+    var prepare = false
     @State private var include = false
     @State private var includeRange = false
     @State private var notes = ""
@@ -100,7 +101,7 @@ struct NoteScreen: View {
         }
         .onAppear {
             guard !loaded else { return }
-            include = model.diary.includeComparison
+            include = model.diary.includeComparison || (prepare && model.diary.watch != nil)
             includeRange = model.diary.includeRange
             notes = model.diary.notes
             summary = stale ? generated : (model.diary.editedSummary ?? generated)

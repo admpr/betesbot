@@ -1,0 +1,159 @@
+import SwiftUI
+
+@main
+struct BetesBotApp: App {
+    @State private var model: AppModel
+    @Environment(\.scenePhase) private var phase
+
+    init() {
+        #if DEBUG
+        let options = ProcessInfo.processInfo.arguments
+        _model = State(initialValue: AppModel(volatile: options.contains("-demo-testing"),
+                                              staged: options.contains("-staged")))
+        #else
+        _model = State(initialValue: AppModel())
+        #endif
+    }
+
+    var body: some Scene {
+        WindowGroup {
+            AppRoot()
+                .environment(model)
+                .tint(Paint.tint)
+                .privacySensitive()
+        }
+    }
+}
+
+struct AppRoot: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        @Bindable var model = model
+        Group {
+            if model.loadFailed {
+                ContentUnavailableView {
+                    Label("Diary unavailable", systemImage: "lock.doc")
+                } description: {
+                    Text("Your saved data is unchanged. Unlock this iPhone and try again.")
+                } actions: {
+                    Button("Try again") { model.selectMode(model.mode) }
+                    Button("Open \(model.isDemo ? "private" : "demo") diary") {
+                        model.selectMode(model.isDemo ? .personal : .demo)
+                    }
+                }
+            } else {
+                ZStack(alignment: .bottom) {
+                    Paint.canvas.ignoresSafeArea()
+                    Group {
+                        switch model.tab {
+                        case .diary: DiaryScreen()
+                        case .assistant: AssistantScreen()
+                        case .insights: InsightsScreen()
+                        }
+                    }
+                    .id(model.mode)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .foregroundStyle(Paint.ink)
+                    if !model.composing {
+                        TabDock()
+                        .padding(.horizontal, 20)
+                        .padding(.bottom, 4)
+                        .background(alignment: .bottom) {
+                            LinearGradient(colors: [Paint.canvas.opacity(0), Paint.canvas.opacity(0.94), Paint.canvas],
+                                           startPoint: .top, endPoint: .bottom)
+                                .frame(height: 116).ignoresSafeArea(edges: .bottom).allowsHitTesting(false)
+                        }
+                    }
+                    if let message = model.message {
+                        Text(message).font(.rounded(.subheadline)).multilineTextAlignment(.center)
+                            .padding(.vertical, 12).padding(.horizontal, 18)
+                            .foregroundStyle(Paint.paper).background(Paint.ink, in: Capsule())
+                            .padding(.horizontal, 24).padding(.bottom, 88)
+                            .transition(.opacity.combined(with: .move(edge: .bottom)))
+                            .allowsHitTesting(false)
+                    }
+                }
+            }
+        }
+        .modifier(PrivacyCover())
+        .modifier(ErrorNotice(active: model.modal == nil))
+        .sheet(item: $model.modal, onDismiss: { model.path = [] }) { page in
+            NavigationStack(path: $model.path) {
+                PageView(page: page)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Close", systemImage: "xmark") { model.close() }.labelStyle(.iconOnly)
+                        }
+                    }
+                    .navigationDestination(for: Page.self) { PageView(page: $0) }
+            }
+            .presentationDragIndicator(.visible)
+            .presentationBackground(Paint.canvas)
+            .modifier(PrivacyCover())
+            .modifier(ErrorNotice(active: true))
+            .tint(Paint.tint)
+        }
+    }
+}
+
+private struct PrivacyCover: ViewModifier {
+    @Environment(\.scenePhase) var phase
+    @Environment(AppModel.self) var model
+
+    func body(content: Content) -> some View {
+        content.overlay {
+            if phase != .active && !model.isDemo {
+                ZStack { Paint.canvas.ignoresSafeArea(); BotMark(size: 80) }
+            }
+        }
+    }
+}
+
+private struct ErrorNotice: ViewModifier {
+    @Environment(AppModel.self) var model
+    let active: Bool
+
+    func body(content: Content) -> some View {
+        content.alert("Couldn’t complete that", isPresented: Binding(
+            get: { active && model.error != nil },
+            set: { if !$0 && active { model.error = nil } }
+        )) {
+            Button("OK") { model.error = nil }
+        } message: { Text(model.error ?? "") }
+    }
+}
+
+private struct PageView: View {
+    @Environment(AppModel.self) private var model
+    let page: Page
+
+    @ViewBuilder var body: some View {
+        switch page {
+        case .calendar: DayPicker()
+        case .settings: SettingsScreen()
+        case .chart: ChartDetails()
+        case .record(let id): RecordScreen(id: id)
+        case .timing(let id): TimingScreen(id: id)
+        case .investigation: InvestigationScreen()
+        case .demo: DemoScreen()
+        case .add: AddScreen()
+        case .notes: NoteScreen()
+        case .prepareNote: NoteScreen(prepare: true)
+        case .watch: WatchScreen()
+        case .range: RangeReviewScreen()
+        case .meal(let id): MealEditor(id: id)
+        case .edit(let kind, let id): EntryEditor(kind: kind, id: id)
+        case .photo: PhotoScreen()
+        case .sources: SourcesScreen()
+        case .match(let id, let other): MatchScreen(mealID: id, nutritionID: other)
+        case .reminders: ReminderSettingsScreen()
+        case .recipes: RecipeScreen()
+        case .useRecipe(let recipeID): MealEditor(id: nil, initialRecipeID: recipeID)
+        case .check(let id): LogCheckScreen(id: id)
+        case .checkInjection(let id): EntryEditor(kind: .injection, id: nil, checkID: id)
+        }
+    }
+}

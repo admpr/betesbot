@@ -17,7 +17,7 @@ enum Page: Hashable, Identifiable {
     case watch, range, meal(String?)
     case edit(LogKind, String?), photo, sources, match(String, String)
     case reminders, recipes, useRecipe(String)
-    case check(String), checkInjection(String)
+    case check(String), checkInjection(String), prepareNote
     case record(String), timing(String)
     var id: Self { self }
 }
@@ -33,6 +33,8 @@ final class AppModel {
     var message: String?
     var error: String?
     var loadFailed = false
+    var conversation: [Exchange] = []
+    var composing = false
     private let storage: DiaryStorage?
     private var toastTask: Task<Void, Never>?
     private var notificationTask: Task<Void, Never>?
@@ -75,6 +77,7 @@ final class AppModel {
 
     func show(_ tab: AppTab) {
         close()
+        composing = false
         self.tab = tab
     }
 
@@ -132,6 +135,7 @@ final class AppModel {
             let next = try storage?.read(mode) ?? (mode == .demo ? DemoDiary.make() : Diary())
             if storage != nil { UserDefaults.standard.set(mode.rawValue, forKey: "diaryMode") }
             self.mode = mode
+            conversation = []
             diary = next
             day = next.demoDay ?? .now
             message = nil
@@ -144,6 +148,7 @@ final class AppModel {
 
     func resetDemo(staged: Bool) {
         guard isDemo, change(nil, { $0 = DemoDiary.make(staged: staged) }) else { return }
+        conversation = []
         day = diary.demoDay ?? .now
         show(.diary)
     }

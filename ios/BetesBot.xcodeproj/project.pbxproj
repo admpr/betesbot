@@ -1,0 +1,360 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 77;
+	objects = {
+		AAAAAAAAAAAAAAAAAAAAAAA1 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1640;
+				TargetAttributes = {
+					AAAAAAAAAAAAAAAAAAAAAA65 = { CreatedOnToolsVersion = 16.4; };
+					AAAAAAAAAAAAAAAAAAAAAAC9 = { CreatedOnToolsVersion = 16.4; TestTargetID = AAAAAAAAAAAAAAAAAAAAAA65; };
+					AAAAAAAAAAAAAAAAAAAAA12D = { CreatedOnToolsVersion = 16.4; TestTargetID = AAAAAAAAAAAAAAAAAAAAAA65; };
+				};
+			};
+			buildConfigurationList = AAAAAAAAAAAAAAAAAAAAAAA4;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (en, Base);
+			mainGroup = AAAAAAAAAAAAAAAAAAAAAAA2;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = AAAAAAAAAAAAAAAAAAAAAAA3;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (AAAAAAAAAAAAAAAAAAAAAA65, AAAAAAAAAAAAAAAAAAAAAAC9, AAAAAAAAAAAAAAAAAAAAA12D);
+		};
+		AAAAAAAAAAAAAAAAAAAAAAA2 /* Top level */ = {
+			isa = PBXGroup;
+			children = (AAAAAAAAAAAAAAAAAAAAAA66, AAAAAAAAAAAAAAAAAAAAAACA, AAAAAAAAAAAAAAAAAAAAA12E, AAAAAAAAAAAAAAAAAAAAAAA8, AAAAAAAAAAAAAAAAAAAAAAA3);
+			sourceTree = "<group>";
+		};
+		AAAAAAAAAAAAAAAAAAAAAAA3 /* Products */ = {
+			isa = PBXGroup;
+			children = (AAAAAAAAAAAAAAAAAAAAAA67, AAAAAAAAAAAAAAAAAAAAAACB, AAAAAAAAAAAAAAAAAAAAA12F);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		AAAAAAAAAAAAAAAAAAAAAAA8 /* BetesBot.entitlements */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.plist.entitlements;
+			path = BetesBot.entitlements;
+			sourceTree = "<group>";
+		};
+		AAAAAAAAAAAAAAAAAAAAAAA4 /* Build configurations for project */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (AAAAAAAAAAAAAAAAAAAAAAA5, AAAAAAAAAAAAAAAAAAAAAAA6);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		AAAAAAAAAAAAAAAAAAAAAAA5 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CODE_SIGN_STYLE = Automatic;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		AAAAAAAAAAAAAAAAAAAAAAA6 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CODE_SIGN_STYLE = Automatic;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		AAAAAAAAAAAAAAAAAAAAAA65 /* BetesBot */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AAAAAAAAAAAAAAAAAAAAAA68;
+			buildPhases = (AAAAAAAAAAAAAAAAAAAAAA6B, AAAAAAAAAAAAAAAAAAAAAA6C, AAAAAAAAAAAAAAAAAAAAAA6D);
+			buildRules = ();
+			dependencies = ();
+			fileSystemSynchronizedGroups = (AAAAAAAAAAAAAAAAAAAAAA66);
+			name = BetesBot;
+			packageProductDependencies = ();
+			productName = BetesBot;
+			productReference = AAAAAAAAAAAAAAAAAAAAAA67;
+			productType = "com.apple.product-type.application";
+		};
+		AAAAAAAAAAAAAAAAAAAAAA66 /* BetesBot */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = BetesBot;
+			sourceTree = "<group>";
+		};
+		AAAAAAAAAAAAAAAAAAAAAA67 /* BetesBot.app */ = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.application;
+			includeInIndex = 0;
+			path = BetesBot.app;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		AAAAAAAAAAAAAAAAAAAAAA6B /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AAAAAAAAAAAAAAAAAAAAAA6C /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AAAAAAAAAAAAAAAAAAAAAA6D /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AAAAAAAAAAAAAAAAAAAAAA68 /* Build configurations for BetesBot */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (AAAAAAAAAAAAAAAAAAAAAA69, AAAAAAAAAAAAAAAAAAAAAA6A);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		AAAAAAAAAAAAAAAAAAAAAA69 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = fit.betesbot.app;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = BetesBot.entitlements;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_PREVIEWS = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = BetesBot;
+				INFOPLIST_KEY_NSCameraUsageDescription = "Photograph a staged meal to prepare a draft in the demo diary.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "Read workout times and carbohydrate records to show them alongside your glucose history on this iPhone.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 1.0;
+			};
+			name = Debug;
+		};
+		AAAAAAAAAAAAAAAAAAAAAA6A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = fit.betesbot.app;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = BetesBot.entitlements;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_PREVIEWS = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = BetesBot;
+				INFOPLIST_KEY_NSCameraUsageDescription = "Photograph a staged meal to prepare a draft in the demo diary.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "Read workout times and carbohydrate records to show them alongside your glucose history on this iPhone.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 1.0;
+			};
+			name = Release;
+		};
+		AAAAAAAAAAAAAAAAAAAAAAC9 /* BetesBotTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AAAAAAAAAAAAAAAAAAAAAACC;
+			buildPhases = (AAAAAAAAAAAAAAAAAAAAAACF, AAAAAAAAAAAAAAAAAAAAAAD0, AAAAAAAAAAAAAAAAAAAAAAD1);
+			buildRules = ();
+			dependencies = (AAAAAAAAAAAAAAAAAAAAAAD2);
+			fileSystemSynchronizedGroups = (AAAAAAAAAAAAAAAAAAAAAACA);
+			name = BetesBotTests;
+			packageProductDependencies = ();
+			productName = BetesBotTests;
+			productReference = AAAAAAAAAAAAAAAAAAAAAACB;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		AAAAAAAAAAAAAAAAAAAAAACA /* BetesBotTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = BetesBotTests;
+			sourceTree = "<group>";
+		};
+		AAAAAAAAAAAAAAAAAAAAAACB /* BetesBotTests.xctest */ = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.cfbundle;
+			includeInIndex = 0;
+			path = BetesBotTests.xctest;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		AAAAAAAAAAAAAAAAAAAAAACF /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AAAAAAAAAAAAAAAAAAAAAAD0 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AAAAAAAAAAAAAAAAAAAAAAD1 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AAAAAAAAAAAAAAAAAAAAAAD2 /* BetesBot dependency */ = {
+			isa = PBXTargetDependency;
+			target = AAAAAAAAAAAAAAAAAAAAAA65;
+			targetProxy = AAAAAAAAAAAAAAAAAAAAAAD3;
+		};
+		AAAAAAAAAAAAAAAAAAAAAAD3 /* Proxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = AAAAAAAAAAAAAAAAAAAAAAA1;
+			proxyType = 1;
+			remoteGlobalIDString = AAAAAAAAAAAAAAAAAAAAAA65;
+			remoteInfo = BetesBot;
+		};
+		AAAAAAAAAAAAAAAAAAAAAACC /* Build configurations for BetesBotTests */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (AAAAAAAAAAAAAAAAAAAAAACD, AAAAAAAAAAAAAAAAAAAAAACE);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		AAAAAAAAAAAAAAAAAAAAAACD /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = fit.betesbot.app.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/BetesBot.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/BetesBot";
+			};
+			name = Debug;
+		};
+		AAAAAAAAAAAAAAAAAAAAAACE /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = fit.betesbot.app.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/BetesBot.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/BetesBot";
+			};
+			name = Release;
+		};
+		AAAAAAAAAAAAAAAAAAAAA12D /* BetesBotUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AAAAAAAAAAAAAAAAAAAAA130;
+			buildPhases = (AAAAAAAAAAAAAAAAAAAAA133, AAAAAAAAAAAAAAAAAAAAA134, AAAAAAAAAAAAAAAAAAAAA135);
+			buildRules = ();
+			dependencies = (AAAAAAAAAAAAAAAAAAAAA136);
+			fileSystemSynchronizedGroups = (AAAAAAAAAAAAAAAAAAAAA12E);
+			name = BetesBotUITests;
+			packageProductDependencies = ();
+			productName = BetesBotUITests;
+			productReference = AAAAAAAAAAAAAAAAAAAAA12F;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		AAAAAAAAAAAAAAAAAAAAA12E /* BetesBotUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = BetesBotUITests;
+			sourceTree = "<group>";
+		};
+		AAAAAAAAAAAAAAAAAAAAA12F /* BetesBotUITests.xctest */ = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.cfbundle;
+			includeInIndex = 0;
+			path = BetesBotUITests.xctest;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		AAAAAAAAAAAAAAAAAAAAA133 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AAAAAAAAAAAAAAAAAAAAA134 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AAAAAAAAAAAAAAAAAAAAA135 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AAAAAAAAAAAAAAAAAAAAA136 /* BetesBot dependency */ = {
+			isa = PBXTargetDependency;
+			target = AAAAAAAAAAAAAAAAAAAAAA65;
+			targetProxy = AAAAAAAAAAAAAAAAAAAAA137;
+		};
+		AAAAAAAAAAAAAAAAAAAAA137 /* Proxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = AAAAAAAAAAAAAAAAAAAAAAA1;
+			proxyType = 1;
+			remoteGlobalIDString = AAAAAAAAAAAAAAAAAAAAAA65;
+			remoteInfo = BetesBot;
+		};
+		AAAAAAAAAAAAAAAAAAAAA130 /* Build configurations for BetesBotUITests */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (AAAAAAAAAAAAAAAAAAAAA131, AAAAAAAAAAAAAAAAAAAAA132);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		AAAAAAAAAAAAAAAAAAAAA131 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = fit.betesbot.app.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_TARGET_NAME = BetesBot;
+			};
+			name = Debug;
+		};
+		AAAAAAAAAAAAAAAAAAAAA132 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = fit.betesbot.app.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_TARGET_NAME = BetesBot;
+			};
+			name = Release;
+		};
+	};
+	rootObject = AAAAAAAAAAAAAAAAAAAAAAA1 /* Project object */;
+}

@@ -56,6 +56,7 @@ struct SettingsScreen: View {
                     .confirmationDialog("Erase your private diary from this iPhone?", isPresented: $deleteRequested, titleVisibility: .visible) {
                         Button("Erase private diary", role: .destructive) {
                             if !model.isDemo && model.change(nil, { $0 = Diary() }) {
+                                model.conversation = []
                                 model.day = .now
                                 model.show(.diary)
                             }
