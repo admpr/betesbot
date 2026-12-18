@@ -28,7 +28,6 @@ struct RecipeScreen: View {
                     TextField("Ingredients or preparation", text: $ingredients, axis: .vertical).lineLimit(2...5)
                 }
                 if let error { Text(error).font(.footnote).foregroundStyle(Paint.orange) }
-                Button("Save meal template") { save() }.buttonStyle(ActionStyle()).accessibilityIdentifier("saveTemplate")
                 if !model.diary.recipes.isEmpty {
                     Button("Cancel") { adding = false }.buttonStyle(ActionStyle(secondary: true))
                 }
@@ -59,7 +58,11 @@ struct RecipeScreen: View {
                 }
                 Button("Add a saved meal") { adding = true }.buttonStyle(ActionStyle())
             }
-        }.sheetTitle("Saved meals")
+        }
+        .sheetTitle("Saved meals")
+        .primaryAction(adding || model.diary.recipes.isEmpty) {
+            Button("Save meal template") { save() }.buttonStyle(ActionStyle()).accessibilityIdentifier("saveTemplate")
+        }
     }
 
     private func save() {

@@ -115,7 +115,7 @@ struct DemoScreen: View {
                     if !model.presentingMonth && step == .review && model.diary.entry("meal-7") == nil {
                         RowLink(icon: "arrow.down.circle", title: "Sync an eighth morning") {
                             if model.change("An earlier breakfast arrived in a late sync.", { DemoDiary.addEarlierMorning(to: &$0) }) {
-                                model.show(.insights)
+                                model.showInsights()
                             }
                         }.accessibilityIdentifier("syncEighth")
                         Hairline()

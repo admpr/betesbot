@@ -91,6 +91,8 @@ struct EditorFooter: View {
     let title: String
     var error: String?
     var enabled = true
+    /// When set, the button is a tinted glass capsule in the color of the entry kind.
+    var tint: Color?
     let action: () -> Void
 
     var body: some View {
@@ -98,13 +100,20 @@ struct EditorFooter: View {
             if let error {
                 Label(error, systemImage: "exclamationmark.circle")
                     .font(.footnote.weight(.medium)).foregroundStyle(Paint.orange).fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 14).padding(.vertical, 9)
+                    .glassChrome(in: Capsule())
                     .accessibilityIdentifier("validation")
             }
-            Button(title, action: action).buttonStyle(ActionStyle()).disabled(!enabled)
-                .accessibilityIdentifier("saveEntry")
+            Group {
+                if let tint {
+                    Button(title, action: action).buttonStyle(GlassSaveStyle(tint: tint))
+                } else {
+                    Button(title, action: action).buttonStyle(ActionStyle())
+                }
+            }
+            .disabled(!enabled)
+            .accessibilityIdentifier("saveEntry")
         }
-        .padding(.horizontal, 20).padding(.vertical, 10)
-        .background(Paint.sheet)
     }
 }
 

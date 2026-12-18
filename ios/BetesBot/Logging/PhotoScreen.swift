@@ -251,7 +251,8 @@ struct PhotoScreen: View {
     }
 }
 
-private struct MealCamera: UIViewControllerRepresentable {
+/// The system camera for one photo.
+struct MealCamera: UIViewControllerRepresentable {
     let complete: (UIImage?) -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator(complete: complete) }

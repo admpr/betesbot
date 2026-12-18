@@ -96,6 +96,21 @@ struct LibreScreen: View {
             }
         }
         .sheetTitle("LibreLinkUp")
+        .primaryAction(!model.isDemo && (profiles != nil || model.diary.linkedKey == nil || reconnecting)) {
+            if let profiles {
+                Button { connect(profiles) } label: {
+                    if busy { ProgressView().tint(.white) } else { Text("Connect my readings") }
+                }
+                .buttonStyle(ActionStyle()).disabled(selectedID == nil || busy)
+                .accessibilityIdentifier("confirmLibre")
+            } else {
+                Button { signIn() } label: {
+                    if busy { ProgressView().tint(.white) } else { Text("Find my profile") }
+                }
+                .buttonStyle(ActionStyle()).disabled(!permitted || email.trimmed.isEmpty || password.isEmpty || busy)
+                .accessibilityIdentifier("signInLibre")
+            }
+        }
         .privacySensitive()
         .onChange(of: phase) { _, value in
             if value == .background { reset() }
@@ -145,11 +160,6 @@ struct LibreScreen: View {
                 .accessibilityIdentifier("librePermission")
         }
         if let problem { problemText(problem) }
-        Button { signIn() } label: {
-            if busy { ProgressView().tint(.white) } else { Text("Find my profile") }
-        }
-        .buttonStyle(ActionStyle()).disabled(!permitted || email.trimmed.isEmpty || password.isEmpty || busy)
-        .accessibilityIdentifier("signInLibre")
         DisclosureGroup {
             VStack(alignment: .leading, spacing: 12) {
                 Text("In LibreLink, open Connected apps → LibreLinkUp → Manage. Invite a second email address you control.")
@@ -194,11 +204,6 @@ struct LibreScreen: View {
         .disabled(busy)
         Footnote("Adds recent glucose history and checks about once a minute while your private diary is open. Readings can be delayed. Keep using LibreLink for alarms and treatment decisions.", icon: "clock")
         if let problem { problemText(problem) }
-        Button { connect(profiles) } label: {
-            if busy { ProgressView().tint(.white) } else { Text("Connect my readings") }
-        }
-        .buttonStyle(ActionStyle()).disabled(selectedID == nil || busy)
-        .accessibilityIdentifier("confirmLibre")
         Button("Use a different account") { reset() }
             .font(.rounded(.subheadline)).frame(maxWidth: .infinity, minHeight: 44)
     }

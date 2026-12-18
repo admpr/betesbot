@@ -108,15 +108,13 @@ struct TimingScreen: View {
                 Footnote("I’ll keep the meal, skip this morning and stop asking.", icon: "checkmark.circle")
             }
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            if choice != nil, !typing, reply.trimmed.isEmpty {
+        .primaryAction(choice != nil && !typing && reply.trimmed.isEmpty) {
+            do {
                 Button(choice == .unknown ? "Keep time unknown" : time.map { "Confirm \($0.clock)" } ?? "Confirm time") {
                     confirm(time)
                 }
                 .buttonStyle(ActionStyle()).disabled(!valid)
                 .accessibilityIdentifier("confirmTime")
-                .padding(.horizontal, 20).padding(.vertical, 10)
-                .background(Paint.sheet)
             }
         }
     }

@@ -32,6 +32,18 @@ extension View {
     }
 }
 
+extension View {
+    /// Gives a glass shape an identity, so the system morphs it into the shape with the same ID in the same `GlassGroup`.
+    @ViewBuilder
+    func glassID(_ id: String, in namespace: Namespace.ID) -> some View {
+        if #available(iOS 26, *) {
+            self.glassEffectID(id, in: namespace)
+        } else {
+            self
+        }
+    }
+}
+
 /// Groups glass controls so the system samples and animates them together.
 struct GlassGroup<Content: View>: View {
     var spacing: CGFloat = 8

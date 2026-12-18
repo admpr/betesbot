@@ -72,6 +72,14 @@ struct HealthScreen: View {
             }
         }
         .sheetTitle("Apple Health")
+        .primaryAction(!model.isDemo && model.diary.healthLink == nil && preview == nil && model.health.available) {
+            Button(action: load) {
+                if request != nil { ProgressView().tint(.white) }
+                else { Text("Review Apple Health data") }
+            }
+            .buttonStyle(ActionStyle()).disabled(request != nil)
+            .accessibilityIdentifier("readHealth")
+        }
         .privacySensitive()
         .onDisappear {
             request?.cancel()
@@ -95,14 +103,7 @@ struct HealthScreen: View {
             Picker("History", selection: $days) {
                 ForEach([7, 30, 90], id: \.self) { Text("\($0) days").tag($0) }
             }.pickerStyle(.segmented)
-            if model.health.available {
-                Button(action: load) {
-                    if request != nil { ProgressView().tint(.white) }
-                    else { Text("Review Apple Health data") }
-                }
-                .buttonStyle(ActionStyle())
-                .accessibilityIdentifier("readHealth")
-            } else {
+            if !model.health.available {
                 Footnote("Apple Health isn’t available on this device.")
             }
             Footnote("Read only. Your diary stays on this iPhone.", icon: "lock")
