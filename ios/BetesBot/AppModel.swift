@@ -1,0 +1,150 @@
+import SwiftUI
+
+enum AppTab: String, CaseIterable {
+    case diary = "Diary", assistant = "Assistant", insights = "Insights"
+
+    var icon: String {
+        switch self {
+        case .diary: "book.pages"
+        case .assistant: "bubble.left.and.bubble.right"
+        case .insights: "chart.xyaxis.line"
+        }
+    }
+}
+
+enum Page: Hashable, Identifiable {
+    case calendar, settings, chart, add, notes, investigation, demo
+    case watch, range, meal(String?)
+    case edit(LogKind, String?), photo, sources, match(String, String)
+    case reminders, recipes, useRecipe(String)
+    case check(String), checkInjection(String)
+    case record(String), timing(String)
+    var id: Self { self }
+}
+
+@Observable @MainActor
+final class AppModel {
+    private(set) var diary: Diary
+    private(set) var mode: DiaryMode
+    var day: Date
+    var tab = AppTab.diary
+    var modal: Page?
+    var path: [Page] = []
+    var message: String?
+    var error: String?
+    var loadFailed = false
+    private let storage: DiaryStorage?
+    private var toastTask: Task<Void, Never>?
+    private var notificationTask: Task<Void, Never>?
+
+    init(volatile: Bool = false, staged: Bool = false) {
+        let file = volatile ? nil : DiaryStorage()
+        storage = file
+        let savedMode = UserDefaults.standard.string(forKey: "diaryMode") ?? ""
+        let chosenMode = volatile ? .demo : (DiaryMode(rawValue: savedMode) ?? .demo)
+        mode = chosenMode
+        do {
+            let loaded = try file?.read(chosenMode) ?? DemoDiary.make(staged: staged)
+            diary = loaded
+            day = loaded.demoDay ?? .now
+        } catch {
+            diary = Diary()
+            day = .now
+            loadFailed = true
+        }
+    }
+
+    var isDemo: Bool { mode == .demo }
+
+    func open(_ route: Page) {
+        if modal == nil {
+            path = []
+            modal = route
+        } else {
+            path.append(route)
+        }
+    }
+
+    func close() {
+        modal = nil
+    }
+
+    func back() {
+        if path.isEmpty { close() } else { path.removeLast() }
+    }
+
+    func show(_ tab: AppTab) {
+        close()
+        self.tab = tab
+    }
+
+    func toast(_ text: String) {
+        toastTask?.cancel()
+        withAnimation(.easeOut(duration: 0.18)) { message = text }
+        toastTask = Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(2.6)) } catch { return }
+            withAnimation(.easeIn(duration: 0.16)) { self?.message = nil }
+        }
+    }
+
+    @discardableResult
+    func change(_ reason: String? = nil, _ body: (inout Diary) -> Void) -> Bool {
+        guard !loadFailed else { return false }
+        var copy = diary
+        body(&copy)
+        guard copy != diary else { return true }
+        if let reason, let watch = copy.watch, watch.status == .active, watch.id == diary.watch?.id {
+            let old = diary.comparison
+            let new = copy.comparison
+            if old != new {
+                copy.watch?.previous = old
+                copy.watch?.lastUpdate = .now
+                copy.watch?.explanation = reason
+            }
+        }
+        copy.clearInvalidChecks()
+        do {
+            try storage?.write(copy, mode: mode)
+            let old = diary.reminderDates
+            diary = copy
+            if old != copy.reminderDates, !isDemo, storage != nil {
+                let pending = copy.reminderDates
+                let previous = notificationTask
+                notificationTask = Task { [weak self] in
+                    await previous?.value
+                    do { try await LogNotifications.sync(from: old, to: pending) }
+                    catch {
+                        if self?.mode == .personal {
+                            self?.error = "Your record is saved. The log check will only be shown inside the diary."
+                        }
+                    }
+                }
+            }
+            return true
+        } catch {
+            self.error = "Your changes couldn’t be saved on this iPhone. Check the available storage and try again."
+            return false
+        }
+    }
+
+    func selectMode(_ mode: DiaryMode) {
+        do {
+            let next = try storage?.read(mode) ?? (mode == .demo ? DemoDiary.make() : Diary())
+            if storage != nil { UserDefaults.standard.set(mode.rawValue, forKey: "diaryMode") }
+            self.mode = mode
+            diary = next
+            day = next.demoDay ?? .now
+            message = nil
+            loadFailed = false
+            show(.diary)
+        } catch {
+            self.error = "This diary couldn’t be opened. The saved file is unchanged."
+        }
+    }
+
+    func resetDemo(staged: Bool) {
+        guard isDemo, change(nil, { $0 = DemoDiary.make(staged: staged) }) else { return }
+        day = diary.demoDay ?? .now
+        show(.diary)
+    }
+}

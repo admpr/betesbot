@@ -10,6 +10,8 @@ struct Diary: Codable, Equatable {
     var recipes: [Recipe] = []
     var watch: BreakfastWatch?
     var notes = ""
+    var editedSummary: String?
+    var summaryBasis: String?
     var includeComparison = false
     var reminderMeal: MealPeriod?
     var reminderResponses: [String: CheckResponse] = [:]
