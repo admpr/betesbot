@@ -121,6 +121,45 @@ final class DiaryFlowTests: XCTestCase {
         check("The difference disappeared")
     }
 
+    func testDemoLinkRequiresCurrentCodeThenManualConfirmation() throws {
+        start()
+        tap("diaryMode")
+        tap("pairReply")
+        let code = app.staticTexts["demoCode"]
+        XCTAssertTrue(code.waitForExistence(timeout: 5))
+        let oldCode = code.label
+        tap("newDemoCode")
+        let activeCode = code.label
+        XCTAssertNotEqual(oldCode, activeCode)
+        capture("DemoCode")
+        let base = "betesbot://demo/breakfast?v=1&answer=0920&code="
+        XCUIDevice.shared.system.open(try XCTUnwrap(URL(string: base + oldCode)))
+        check("That reply didn’t match")
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 5))
+        XCUIDevice.shared.system.open(try XCTUnwrap(URL(string: base + activeCode)))
+        check("Review your answer")
+        XCTAssertTrue(app.buttons["confirmTime"].label.contains("09:20"))
+        capture("PairedReply")
+        tap("confirmTime")
+        check("The comparison changed")
+    }
+
+    func testDemoLinkCannotBypassLeavingTheInvitationScreen() throws {
+        start()
+        tap("diaryMode")
+        tap("pairReply")
+        let code = app.staticTexts["demoCode"]
+        XCTAssertTrue(code.waitForExistence(timeout: 5))
+        let link = try XCTUnwrap(URL(string: "betesbot://demo/breakfast?v=1&answer=0745&code=\(code.label)"))
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.buttons["pairReply"].waitForExistence(timeout: 5))
+        XCUIDevice.shared.system.open(link)
+        tap("advanceDemo")
+        check("When did you start eating?")
+        XCTAssertFalse(app.buttons["confirmTime"].isEnabled)
+    }
+
     func testChatReplyCanBeReviewedOrDismissed() {
         start()
         tap("tab.Assistant")

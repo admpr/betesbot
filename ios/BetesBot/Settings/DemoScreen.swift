@@ -87,6 +87,12 @@ struct DemoScreen: View {
                         .buttonStyle(ActionStyle(secondary: true))
                 }
                 VStack(spacing: 0) {
+                    if step == .answer {
+                        RowLink(icon: "waveform", title: "Receive a demo reply", detail: "Review a time from the voice demo") {
+                            model.open(.demoReply)
+                        }.accessibilityIdentifier("pairReply")
+                        Hairline()
+                    }
                     RowLink(icon: "camera", title: "Start from the photo", detail: "Replay from six mornings") {
                         restart = .photo
                     }.accessibilityIdentifier("restartPhoto")
