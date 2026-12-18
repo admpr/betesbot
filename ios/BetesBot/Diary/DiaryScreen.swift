@@ -156,6 +156,7 @@ struct GlucoseCard: View {
             let window = TraceWindow(day: model.day, samples: samples, hours: 6)
             let conflict = window.conflicts.contains(latest.time)
             let zone = conflict ? nil : model.diary.zone(for: latest)
+            let number = latest.displayValue(in: model.diary.chartRange)
             Button { model.open(.chart) } label: {
                 VStack(alignment: .leading, spacing: compact ? 8 : 13) {
                     let header = type >= .xxxLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 7))
@@ -172,11 +173,12 @@ struct GlucoseCard: View {
                     if conflict {
                         Text("Readings disagree at \(latest.time.clock)").font(.rounded(.headline, .bold))
                     } else {
-                        let values = type >= .xxLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
-                                                     : AnyLayout(HStackLayout(alignment: .center, spacing: 9))
+                        let stack = type >= .xxLarge || number.count > 4
+                        let values = stack ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+                                           : AnyLayout(HStackLayout(alignment: .center, spacing: 9))
                         values {
                             HStack(alignment: .firstTextBaseline, spacing: 7) {
-                                Text(latest.mmol.oneDecimal)
+                                Text(number)
                                     .font(.system(size: compact ? 48 : 55, weight: .semibold, design: .rounded)).tracking(-2.5)
                                     .foregroundStyle(zone?.ink ?? Paint.ink).monospacedDigit()
                                     .contentTransition(.numericText())
@@ -184,7 +186,7 @@ struct GlucoseCard: View {
                                 Text("mmol/L").font(.rounded(.body, .medium)).foregroundStyle(Paint.dim)
                             }.fixedSize()
                             if let zone {
-                                if type < .xxLarge { Spacer(minLength: 0) }
+                                if !stack { Spacer(minLength: 0) }
                                 ZoneLabel(zone: zone)
                             }
                         }
@@ -208,7 +210,7 @@ struct GlucoseCard: View {
             }
             .buttonStyle(TouchStyle())
             .accessibilityLabel(conflict ? "Readings disagree at \(latest.time.clock)" :
-                "Glucose \(latest.mmol.oneDecimal) millimoles per liter. \(zone?.title ?? "") \(latest.source.name) at \(latest.time.clock).")
+                "Glucose \(number) millimoles per liter. \(zone?.title ?? "") \(latest.source.name) at \(latest.time.clock).")
             .accessibilityHint("Show readings and time intervals")
             .accessibilityIdentifier("openChart")
         } else {

@@ -135,6 +135,13 @@ struct GlucosePlot: View {
                     let bounds = CGRect(x: 0, y: 0, width: width, height: height)
                     context.translateBy(x: 10, y: 0)
                     context.clip(to: Path(bounds.insetBy(dx: -10, dy: -7)))
+                    if let range, !summary, focus == nil {
+                        let band = CGRect(x: 0, y: y(range.upperBound), width: width,
+                                          height: y(range.lowerBound) - y(range.upperBound)).intersection(bounds)
+                        if !band.isNull {
+                            context.fill(Path(band), with: .color(GlucoseZone.within.ink.opacity(0.07)))
+                        }
+                    }
                     if let focus {
                         let rect = CGRect(x: x(focus.lowerBound), y: 0,
                                           width: x(focus.upperBound) - x(focus.lowerBound), height: height)
@@ -234,8 +241,15 @@ struct GlucosePlot: View {
         .frame(height: height + 23)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Glucose history")
-        .accessibilityValue(selected?.label ?? "\(window.samples.count) readings, \(window.start.clock) to \(window.end.clock), \(window.gaps.count) gaps")
+        .accessibilityValue(accessibleValue)
         .modifier(AdjustableTrace(window: window, selected: selected, inspect: onInspect))
+    }
+
+    private var accessibleValue: String {
+        if case .reading(let item) = selected, let range {
+            return "\(item.time.clock), \(item.displayValue(in: range)) millimoles per liter, \(GlucoseZone(item.mmol, range: range).title)"
+        }
+        return selected?.label ?? "\(window.samples.count) readings, \(window.start.clock) to \(window.end.clock), \(window.gaps.count) gaps"
     }
 
     private func cursor(in context: inout GraphicsContext, point: CGPoint) {

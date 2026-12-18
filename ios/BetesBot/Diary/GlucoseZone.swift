@@ -49,6 +49,29 @@ extension Diary {
     }
 }
 
+extension Reading {
+    /// Keep a rounded value from appearing on the opposite side of the chosen limit.
+    /// This also matters for mg/dL imports, which can have repeating decimals in mmol/L.
+    func displayValue(in range: ClosedRange<Double>?) -> String {
+        guard let range else { return mmol.oneDecimal }
+        let exact = GlucoseZone(mmol, range: range)
+        var scale = 10.0
+        for digits in 1...4 {
+            let rounded = (mmol * scale).rounded(.toNearestOrEven) / scale
+            if GlucoseZone(rounded, range: range) == exact {
+                return rounded.formatted(.number.precision(.fractionLength(digits)).grouping(.never))
+            }
+            scale *= 10
+        }
+        // A source can carry more precision than either user-entered limit.
+        switch exact {
+        case .below: return "<\(range.lowerBound.compact)"
+        case .above: return ">\(range.upperBound.compact)"
+        case .within: return mmol.compact
+        }
+    }
+}
+
 struct ZoneLabel: View {
     let zone: GlucoseZone
 

@@ -28,7 +28,7 @@ extension Diary {
         let examples = context.map { day -> String in
             let count = day.outliers.count
             let gaps = day.gaps.map { "\($0.0.clock)–\($0.1.clock)" }.joined(separator: ", ")
-            let times = day.outliers.prefix(2).map { "\($0.mmol.oneDecimal) at \($0.time.clock)" }
+            let times = day.outliers.prefix(2).map { "\($0.displayValue(in: range)) at \($0.time.clock)" }
             var line = "\(day.day.shortDay): \(count) outside"
             if !times.isEmpty { line += " (\(times.joined(separator: ", ")))" }
             if !gaps.isEmpty { line += ", gaps \(gaps)" }

@@ -212,6 +212,31 @@ final class DiaryFlowTests: XCTestCase {
         XCTAssertFalse(app.buttons["openChart"].label.contains("range"))
     }
 
+    func testInspectingReadingsUpdatesBothColorAndLabel() {
+        start()
+        tap("openChart")
+        tap("chartColors")
+        fill("range.Lower", "6")
+        fill("range.Upper", "7")
+        tap("runReview")
+        check("readings outside")
+        app.navigationBars.buttons.firstMatch.tap()
+        check("In range")
+        let plot = app.descendants(matching: .any)["interactivePlot"]
+        plot.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.5)).tap()
+        check("Below range")
+        XCTAssertTrue((plot.value as? String)?.contains("Below range") == true)
+        capture("LowReading")
+        plot.coordinate(withNormalizedOffset: CGVector(dx: 0.65, dy: 0.5)).tap()
+        check("Above range")
+        XCTAssertTrue((plot.value as? String)?.contains("Above range") == true)
+        capture("HighReading")
+        tap("resetPlot")
+        check("In range")
+        tap("Close")
+        capture("ChosenColors")
+    }
+
     func testPrivateColorsAreOptionalAndHaveNoPreset() {
         start()
         tap("settings")

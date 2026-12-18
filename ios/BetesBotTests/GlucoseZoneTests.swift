@@ -1,7 +1,30 @@
 import XCTest
+import SwiftUI
 @testable import BetesBot
 
 final class GlucoseZoneTests: XCTestCase {
+    @MainActor
+    func testRangeBadgesHaveReadableContrastInBothAppearances() {
+        func linear(_ component: CGFloat) -> CGFloat {
+            component <= 0.04045 ? component / 12.92 : pow((component + 0.055) / 1.055, 2.4)
+        }
+        for appearance in [UIUserInterfaceStyle.light, .dark] {
+            let traits = UITraitCollection(userInterfaceStyle: appearance)
+            func luminance(_ color: Color) -> CGFloat {
+                var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0
+                let resolved = UIColor(color).resolvedColor(with: traits)
+                XCTAssertTrue(resolved.getRed(&r, green: &g, blue: &b, alpha: nil))
+                return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b)
+            }
+            for zone in [GlucoseZone.below, .within, .above] {
+                let text = luminance(zone.ink)
+                let background = luminance(zone.wash)
+                let ratio = (max(text, background) + 0.05) / (min(text, background) + 0.05)
+                XCTAssertGreaterThanOrEqual(ratio, 4.5, "\(zone.title) in appearance \(appearance.rawValue)")
+            }
+        }
+    }
+
     func testBothEndpointsAreIncludedAndEveryStateHasATextLabel() {
         let span = 5.25...7.25
         XCTAssertEqual(GlucoseZone(5.24, range: span), .below)
@@ -11,6 +34,19 @@ final class GlucoseZoneTests: XCTestCase {
         let zones: [GlucoseZone] = [.below, .within, .above]
         XCTAssertEqual(zones.map(\.title), ["Below range", "In range", "Above range"])
         XCTAssertEqual(Set(zones.map(\.symbol)).count, 3)
+    }
+
+    func testRoundedNumbersCannotContradictTheZoneLabel() {
+        func shown(_ value: Double, in range: ClosedRange<Double>?) -> String {
+            Reading(id: "example", time: .now, mmol: value).displayValue(in: range)
+        }
+        XCTAssertEqual(shown(5.99, in: 6...7), 5.99.compact)
+        XCTAssertEqual(shown(7.01, in: 6...7), 7.01.compact)
+        XCTAssertEqual(shown(6.23, in: 6...7), 6.2.oneDecimal)
+        XCTAssertEqual(shown(6.24, in: 6.23...7), 6.24.compact)
+        XCTAssertEqual(shown(6.23, in: nil), 6.2.oneDecimal)
+        let converted = 112.0 / 18
+        XCTAssertEqual(shown(converted, in: 5...6.22), 6.222.formatted(.number.precision(.fractionLength(3))))
     }
 
     func testChartPreferenceIsSeparateFromDemoExamplesAndSurvivesReopening() throws {

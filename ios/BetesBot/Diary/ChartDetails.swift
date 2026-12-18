@@ -20,7 +20,7 @@ struct ChartDetails: View {
                         let header = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 3))
                                                              : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
                         header {
-                            Text(sample.mmol.oneDecimal).font(.rounded(.largeTitle, .bold)).monospacedDigit()
+                            Text(sample.displayValue(in: model.diary.chartRange)).font(.rounded(.largeTitle, .bold)).monospacedDigit()
                                 .foregroundStyle(model.diary.zone(for: sample)?.ink ?? Paint.ink)
                             Text("mmol/L").font(.rounded(.subheadline)).foregroundStyle(Paint.dim)
                             if !type.isAccessibilitySize { Spacer() }
@@ -50,13 +50,23 @@ struct ChartDetails: View {
                 GlucosePlot(window: window, entries: entries, height: 194, range: model.diary.chartRange,
                             selected: inspected) { inspected = $0 }
                     .accessibilityIdentifier("interactivePlot")
-                if inspected == nil {
-                    Text("Tap or drag to inspect a reading.").font(.footnote).foregroundStyle(Paint.dim)
-                } else {
-                    Button("Back to latest reading") { inspected = nil }
-                        .font(.rounded(.subheadline)).frame(minHeight: 44)
-                        .accessibilityIdentifier("resetPlot")
-                }
+                let footer = type >= .xLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+                                             : AnyLayout(HStackLayout(spacing: 8))
+                footer {
+                    if let range = model.diary.chartRange {
+                        Text("Range \(range.lowerBound.compact)–\(range.upperBound.compact) mmol/L")
+                            .font(.rounded(.footnote, .medium)).foregroundStyle(Paint.dim)
+                        if type < .xLarge { Spacer(minLength: 0) }
+                    }
+                    if inspected == nil {
+                        Text(model.diary.chartRange == nil ? "Tap or drag to inspect a reading." : "Tap to inspect")
+                            .font(.footnote).foregroundStyle(Paint.dim)
+                    } else {
+                        Button("Show latest") { inspected = nil }
+                            .font(.rounded(.footnote)).frame(minHeight: 44)
+                            .accessibilityIdentifier("resetPlot")
+                    }
+                }.frame(minHeight: 44).padding(.vertical, -12)
             }.surface()
             if let last = model.diary.sensor.last {
                 Footnote("LibreView import through \(last.time.shortDay) at \(last.time.clock). No live readings or alarms.", icon: "clock")
@@ -94,7 +104,7 @@ struct ChartDetails: View {
                             Text(reading.time.clock).font(.rounded(.subheadline)).monospacedDigit()
                             Text(reading.source.name).font(.footnote).foregroundStyle(Paint.dim)
                             Spacer()
-                            Text("\(reading.mmol.oneDecimal) mmol/L").font(.rounded(.subheadline, .bold))
+                            Text("\(reading.displayValue(in: model.diary.chartRange)) mmol/L").font(.rounded(.subheadline, .bold))
                         }.padding(.vertical, 12)
                     }
                 }

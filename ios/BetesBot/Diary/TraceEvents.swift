@@ -84,15 +84,15 @@ struct TraceEventLayer: View {
                 Path { path in
                     path.move(to: CGPoint(x: anchor.x, y: badge.midY))
                     path.addLine(to: CGPoint(x: anchor.x, y: badge.midY > anchor.y ? 0 : height))
-                }.stroke(Paint.orange.opacity(0.52), style: StrokeStyle(lineWidth: 1.2, dash: [2, 3]))
+                }.stroke(Paint.dim.opacity(0.52), style: StrokeStyle(lineWidth: 1.2, dash: [2, 3]))
                 HStack(spacing: 4) {
                     Image(systemName: "clock")
                     Text("Saved")
                 }
                 .font(.system(size: 11, weight: .semibold, design: .rounded))
-                .foregroundStyle(Paint.orange)
+                .foregroundStyle(Paint.dim)
                 .frame(width: badge.width, height: badge.height)
-                .background(Paint.apricot, in: Capsule())
+                .background(Paint.inset, in: Capsule())
                 .position(x: badge.midX, y: badge.midY)
             case .activity(let from, let to):
                 // The bright segment spans the actual visible part of the workout.
