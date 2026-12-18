@@ -75,7 +75,7 @@ struct InsightsScreen: View {
                     }
                 }
             }
-            .padding(.horizontal, 20).padding(.bottom, 112)
+            .padding(.horizontal, 20).padding(.bottom, 16)
         }
     }
 

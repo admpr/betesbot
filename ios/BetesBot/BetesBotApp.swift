@@ -48,25 +48,22 @@ struct AppRoot: View {
             } else {
                 ZStack(alignment: .bottom) {
                     Paint.canvas.ignoresSafeArea()
-                    Group {
-                        switch model.tab {
-                        case .diary: DiaryScreen()
-                        case .assistant: AssistantScreen()
-                        case .insights: InsightsScreen()
+                    VStack(spacing: 0) {
+                        Group {
+                            switch model.tab {
+                            case .diary: DiaryScreen()
+                            case .assistant: AssistantScreen()
+                            case .insights: InsightsScreen()
+                            }
                         }
-                    }
-                    .id(model.mode)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .foregroundStyle(Paint.ink)
-                    if !model.composing {
-                        TabDock()
-                        .padding(.horizontal, 20)
-                        .padding(.bottom, 4)
-                        .background(alignment: .bottom) {
-                            LinearGradient(colors: [Paint.canvas.opacity(0), Paint.canvas.opacity(0.83), Paint.canvas],
-                                           startPoint: .top, endPoint: .bottom)
-                                .frame(maxWidth: .infinity).frame(height: 94)
-                                .ignoresSafeArea(edges: .bottom).allowsHitTesting(false)
+                        .id(model.mode)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .foregroundStyle(Paint.ink)
+                        .clipped()
+                        if !model.composing {
+                            TabDock()
+                                .padding(.horizontal, 20)
+                                .padding(.top, 8).padding(.bottom, 4)
                         }
                     }
                     if let message = model.message {
@@ -82,7 +79,7 @@ struct AppRoot: View {
         }
         .modifier(PrivacyCover())
         .modifier(ErrorNotice(active: model.modal == nil))
-        .sheet(item: $model.modal, onDismiss: { model.path = [] }) { page in
+        .sheet(item: $model.modal, onDismiss: { model.didDismissSheet() }) { page in
             NavigationStack(path: $model.path) {
                 PageView(page: page)
                     .toolbar {

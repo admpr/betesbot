@@ -80,7 +80,7 @@ struct AssistantScreen: View {
             }
             composer
                 .padding(.horizontal, 20).padding(.top, 10)
-                .padding(.bottom, focused ? 10 : 86)
+                .padding(.bottom, 10)
                 .background(Paint.canvas)
         }
     }

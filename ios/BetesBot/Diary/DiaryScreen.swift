@@ -3,23 +3,9 @@ import SwiftUI
 struct DiaryScreen: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reducedMotion
+    @State private var position = ScrollPosition(idType: String.self)
 
     var body: some View {
-        ScrollViewReader { reader in
-            content
-                .task(id: model.entryToReveal) {
-                    guard let id = model.entryToReveal else { return }
-                    await Task.yield()
-                    guard !Task.isCancelled, model.entryToReveal == id else { return }
-                    withAnimation(reducedMotion ? nil : .easeInOut(duration: 0.26)) {
-                        reader.scrollTo(id, anchor: .center)
-                    }
-                    model.entryToReveal = nil
-                }
-        }
-    }
-
-    private var content: some View {
         let entries = model.diary.entries(on: model.day)
         let samples = model.diary.readings(on: model.day)
         return ScrollView(showsIndicators: false) {
@@ -51,19 +37,36 @@ struct DiaryScreen: View {
                 } else {
                     SectionHeading("Timeline") { EmptyView() }
                         .padding(.top, 1).padding(.bottom, -6)
-                    LazyVStack(spacing: 0) {
+                    // This is a single day's log. Register every row before revealing a new record.
+                    VStack(spacing: 0) {
                         ForEach(entries) { entry in
-                            if entry.id != entries.first?.id { Hairline().padding(.leading, 60) }
-                            EntryRow(entry: entry).id(entry.id)
+                            EntryRow(entry: entry)
+                                .overlay(alignment: .top) {
+                                    if entry.id != entries.first?.id { Hairline().padding(.leading, 60) }
+                                }
+                                .id(entry.id)
                         }
                     }
+                    .scrollTargetLayout()
                     .padding(.horizontal, 16)
                     .padding(.vertical, 2)
                     .background(Paint.paper, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
                 }
             }
             .padding(.horizontal, 20)
-            .padding(.bottom, 106)
+            .padding(.bottom, 16)
+        }
+        .scrollPosition($position)
+        .onChange(of: model.entryToReveal, initial: true) { _, id in
+            guard let id else { return }
+            withAnimation(reducedMotion ? nil : .easeInOut(duration: 0.26)) {
+                if entries.last?.id == id || (entries.count <= 3 && !entries.isEmpty) {
+                    position.scrollTo(edge: .bottom)
+                } else {
+                    position.scrollTo(id: id, anchor: .center)
+                }
+            }
+            model.entryToReveal = nil
         }
         .accessibilityIdentifier("diaryScroll")
     }

@@ -29,6 +29,7 @@ final class AppModel {
     var day: Date
     var tab = AppTab.diary
     var entryToReveal: String?
+    private var revealAfterDismissal: String?
     var modal: Page?
     var path: [Page] = []
     var message: String?
@@ -94,8 +95,18 @@ final class AppModel {
 
     func reveal(_ entry: Entry) {
         day = entry.time
-        entryToReveal = entry.id
+        if modal == nil { entryToReveal = entry.id }
+        else { revealAfterDismissal = entry.id }
         show(.diary)
+    }
+
+    func didDismissSheet() {
+        path = []
+        // The keyboard and sheet must finish changing the scroll view's bounds first.
+        if let id = revealAfterDismissal {
+            entryToReveal = id
+            revealAfterDismissal = nil
+        }
     }
 
     func toast(_ text: String) {
@@ -153,6 +164,7 @@ final class AppModel {
             self.mode = mode
             conversation = []
             entryToReveal = nil
+            revealAfterDismissal = nil
             diary = next
             day = next.demoDay ?? .now
             message = nil
@@ -167,6 +179,7 @@ final class AppModel {
         guard isDemo, change(nil, { $0 = DemoDiary.make(staged: staged) }) else { return }
         conversation = []
         entryToReveal = nil
+        revealAfterDismissal = nil
         day = diary.demoDay ?? .now
         show(.diary)
     }
