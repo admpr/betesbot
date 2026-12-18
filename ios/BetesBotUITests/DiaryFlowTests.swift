@@ -173,6 +173,22 @@ final class DiaryFlowTests: XCTestCase {
         XCTAssertFalse(app.buttons["breakfastCheck"].exists)
     }
 
+    func testInspectTheMiddleChanges() {
+        start()
+        tap("tab.Insights")
+        tap("median.breakfast")
+        check("The middle change is")
+        capture("OddMedian")
+        tap("median.breakfast")
+        tap("tab.Diary")
+        tap("breakfastCheck")
+        tap("beforeTraining")
+        tap("confirmTime")
+        tap("median.breakfast")
+        check("The middle changes")
+        capture("EvenMedian")
+    }
+
     func testPrivateModeDoesNotDisplayDemoRecords() {
         start()
         tap("settings")

@@ -72,6 +72,13 @@ struct Comparison: Codable, Equatable {
         mornings.filter { $0.outcome == order }.compactMap(\.change)
     }
 
+    func orderedMornings(for order: Morning.Outcome) -> [Morning] {
+        mornings.filter { $0.outcome == order && $0.change != nil }.sorted { a, b in
+            if a.change == b.change { return a.time < b.time }
+            return (a.change ?? 0) < (b.change ?? 0)
+        }
+    }
+
     func median(for order: Morning.Outcome) -> Double? {
         let changes = values(for: order).sorted()
         guard !changes.isEmpty else { return nil }
