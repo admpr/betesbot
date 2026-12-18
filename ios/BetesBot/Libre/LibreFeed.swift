@@ -61,6 +61,7 @@ final class LibreFeed {
     @ObservationIgnored private var failures = 0
 
     private(set) var current: LibreSample?
+    private(set) var previewTrace: [Reading] = []
     private(set) var lastCheck: Date?
     private(set) var issue: LibreIssue?
     private(set) var refreshing = false
@@ -80,6 +81,7 @@ final class LibreFeed {
         attempt = UUID()
         pause()
         current = nil
+        previewTrace = []
         lastCheck = nil
         issue = nil
         failures = 0
@@ -176,10 +178,10 @@ final class LibreFeed {
         refreshID &+= 1
     }
 
-    /// SwiftUI cancels this loop as soon as the private scene leaves the foreground.
+    /// Only private mode or a separately authorized, temporary live display can supply this key.
     func follow(key: UUID, in model: AppModel) async {
         let run = attempt
-        while !Task.isCancelled, run == attempt, model.diary.linkedKey == key, !model.isDemo {
+        while !Task.isCancelled, run == attempt, model.displayLink?.key == key {
             if let date = nextCheck {
                 let wait = date.timeIntervalSince(now())
                 if wait > 0 {
@@ -193,8 +195,8 @@ final class LibreFeed {
     }
 
     func refresh(in model: AppModel) async {
-        guard !model.isDemo, !model.loadFailed, !refreshing,
-              let key = model.diary.linkedKey, !Task.isCancelled else { return }
+        guard !model.loadFailed, !refreshing, let link = model.displayLink,
+              let key = link.key, !Task.isCancelled else { return }
         if issue == .service(.rateLimited), let nextCheck, now() < nextCheck { return }
         let run = attempt
         let fetch = UUID()
@@ -204,21 +206,24 @@ final class LibreFeed {
         do {
             let item: LibreAuthorization?
             do { item = try await vault.read(key) } catch { throw LibreIssue.keychain }
-            try check(run, model)
-            guard fetchID == fetch else { return }
+            guard run == attempt, fetchID == fetch, !Task.isCancelled,
+                  model.displayLink == link, !model.loadFailed else { return }
             guard let item, item.session.expiresAt > now() else { throw LibreClientError.expired }
-            guard model.diary.libreLink?.matches(item.patientID) == true else { throw LibreIssue.wrongProfile }
+            guard link.matches(item.patientID) else { throw LibreIssue.wrongProfile }
             let result = try await service.glucose(session: item.session, patientID: item.patientID)
-            try check(run, model)
-            guard fetchID == fetch, model.diary.linkedKey == key else { return }
+            guard run == attempt, fetchID == fetch, !Task.isCancelled,
+                  model.displayLink == link, !model.loadFailed else { return }
             let batch = try LibreReadings(result, now: now())
-            guard model.change("New LibreLinkUp readings arrived.", { $0.accept(batch, key: key) }) else {
+            if model.livePreview {
+                // This display buffer is never attached to a Diary, model payload or saved file.
+                previewTrace = batch.samples
+            } else if model.isDemo || !model.change("New LibreLinkUp readings arrived.", { $0.accept(batch, key: key) }) {
                 throw LibreIssue.save
             }
             record(batch)
         } catch {
             guard run == attempt, fetchID == fetch, !Task.isCancelled,
-                  model.diary.linkedKey == key, !model.isDemo else { return }
+                  model.displayLink == link else { return }
             current = nil
             let problem = LibreIssue(error)
             issue = problem

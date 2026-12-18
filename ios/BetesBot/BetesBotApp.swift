@@ -35,12 +35,13 @@ struct AppRoot: View {
     private struct ObservationKey: Equatable {
         let session: UUID
         let refresh: Int
+        var preview = false
     }
 
     private var observed: ObservationKey? {
-        guard phase == .active, !model.isDemo, !model.loadFailed,
-              let key = model.diary.linkedKey else { return nil }
-        return ObservationKey(session: key, refresh: model.libre.refreshID)
+        guard phase == .active, !model.loadFailed,
+              let key = model.displayLink?.key else { return nil }
+        return ObservationKey(session: key, refresh: model.libre.refreshID, preview: model.livePreview)
     }
 
     private var observedHealth: ObservationKey? {
@@ -78,6 +79,7 @@ struct AppRoot: View {
                         }
                     }
                     .id(model.mode)
+                    .id(model.presentingMonth)
                     if let message = model.message {
                         Text(message).font(.rounded(.subheadline)).multilineTextAlignment(.center)
                             .padding(.vertical, 12).padding(.horizontal, 18)
@@ -150,7 +152,7 @@ private struct PrivacyCover: ViewModifier {
 
     func body(content: Content) -> some View {
         content.overlay {
-            if phase != .active && !model.isDemo {
+            if phase != .active && (!model.isDemo || model.livePreview) {
                 ZStack { Paint.canvas.ignoresSafeArea(); BotMark(size: 80) }
             }
         }
@@ -186,6 +188,7 @@ private struct PageView: View {
         case .reviews: ReviewHistoryScreen()
         case .demo: DemoScreen()
         case .demoAI: DemoAISetupScreen()
+        case .presentation: PresentationSetup()
         case .demoReply: DemoReplyScreen()
         case .add: AddScreen()
         case .notes: NoteScreen()

@@ -25,7 +25,13 @@ struct DiaryScreen: View {
         return ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: compact ? 10 : 14) {
                 TopBar(showsDay: true)
-                if isFirstVisit {
+                if model.presentingMonth { MonthStrip() }
+                if model.livePreview && Calendar.current.isDateInToday(model.day) {
+                    LiveTraceCard()
+                    Label("Fictional diary", systemImage: "play.circle.fill")
+                        .font(.rounded(.subheadline, .semibold)).foregroundStyle(Paint.dim)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                } else if isFirstVisit {
                     PrivateDiaryWelcome(compact: compact)
                 } else if following && samples.isEmpty {
                     LibreAttention()
@@ -108,6 +114,7 @@ struct DiaryScreen: View {
     private func changeDay(_ delta: Int) {
         let next = Calendar.current.startOfDay(for: model.day).shifted(days: delta)
         guard next <= max(Date.now, model.diary.demoDay ?? .now) else { return }
+        if model.presentingMonth, let anchor = model.diary.demoDay, next < anchor.shifted(days: -30) { return }
         withAnimation(reducedMotion ? nil : .snappy(duration: 0.26)) {
             position.scrollTo(edge: .top)
             model.day = next
@@ -212,7 +219,7 @@ struct GlucoseCard: View {
                             if let status {
                                 Image(systemName: status.fresh ? "wave.3.right" : "drop.fill").font(.caption.weight(.semibold))
                             }
-                            Text(status?.title ?? "\(latest.source.name) · \(latest.time.clock)")
+                            Text(status?.title ?? "\(model.presentingMonth ? "Fictional" : latest.source.name) · \(latest.time.clock)")
                             Image(systemName: "chevron.right").font(.caption2.weight(.bold))
                         }
                         .font(.rounded(.footnote, .medium)).foregroundStyle(Paint.dim)

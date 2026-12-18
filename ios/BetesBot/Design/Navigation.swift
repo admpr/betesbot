@@ -18,6 +18,19 @@ struct TopBar: View {
                     .accessibilityAddTraits(.isHeader)
             }
             Spacer(minLength: 0)
+            if showsDay && (model.isDemo || model.diary.linkedKey != nil) {
+                Button {
+                    if model.isDemo { model.open(.demo) }
+                    else { model.open(.presentation) }
+                } label: {
+                    Label(model.presentingMonth ? "30 days" : model.isDemo ? "Demo" : "Present",
+                          systemImage: "play.circle")
+                        .font(.rounded(.subheadline, .semibold)).foregroundStyle(Paint.ink)
+                        .padding(.horizontal, 12).frame(minHeight: 44)
+                        .glassChrome(in: Capsule(), interactive: true)
+                }
+                .buttonStyle(TouchStyle()).accessibilityIdentifier("diaryMode")
+            }
             Button { model.open(.add) } label: {
                 Image(systemName: "plus")
                     .font(.system(size: 20, weight: .semibold))
