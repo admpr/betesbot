@@ -69,7 +69,7 @@ struct SettingsScreen: View {
                                 model.show(.diary)
                             }
                         }
-                    } message: { Text("This disconnects LibreLinkUp and permanently deletes local entries, imports and notes. Your demo and original records won’t change.") }
+                    } message: { Text("This stops sync and permanently deletes local entries, imports and notes. Your demo and original records won’t change.") }
             }
         }
         .sheetTitle("Settings")
