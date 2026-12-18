@@ -3,15 +3,24 @@ import SwiftUI
 struct DiaryScreen: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reducedMotion
+    @Environment(\.dynamicTypeSize) private var type
     @State private var position = ScrollPosition(idType: String.self)
+    @State private var lastSaved: String?
+    @AccessibilityFocusState private var focusedEntry: String?
 
     var body: some View {
+        GeometryReader { proxy in
+            diary(compact: proxy.size.height < 625 && type <= .large)
+        }
+    }
+
+    private func diary(compact: Bool) -> some View {
         let entries = model.diary.entries(on: model.day)
         let samples = model.diary.readings(on: model.day)
         return ScrollView(showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: compact ? 10 : 14) {
                 TopBar(title: title, dateButton: true)
-                GlucoseCard(samples: samples, entries: entries)
+                GlucoseCard(samples: samples, entries: entries, compact: compact)
                 if model.diary.breakfastReminder != nil { BreakfastPrompt() }
                 if model.diary.reminderMeal != nil {
                     TimelineView(.periodic(from: .now, by: 30)) { context in
@@ -37,7 +46,13 @@ struct DiaryScreen: View {
                     // This is a single day's log. Register every row before revealing a new record.
                     VStack(spacing: 0) {
                         ForEach(entries) { entry in
-                            EntryRow(entry: entry)
+                            EntryRow(entry: entry, showsSource: false, compact: compact)
+                                .background {
+                                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                        .fill(Paint.sky.opacity(lastSaved == entry.id ? 0.9 : 0))
+                                        .padding(.horizontal, -9)
+                                }
+                                .accessibilityFocused($focusedEntry, equals: entry.id)
                                 .overlay(alignment: .top) {
                                     if entry.id != entries.first?.id { Hairline().padding(.leading, 60) }
                                 }
@@ -51,14 +66,11 @@ struct DiaryScreen: View {
                 }
             }
             .padding(.horizontal, 20)
-            .padding(.bottom, 16)
+            .padding(.bottom, compact ? 6 : 16)
+            .contentShape(.rect)
+            .gesture(DaySwipe(changeDay: changeDay))
         }
         .scrollPosition($position)
-        .highPriorityGesture(DragGesture(minimumDistance: 28).onEnded { gesture in
-            let drag = gesture.translation
-            guard abs(drag.width) > max(60, 2 * abs(drag.height)) else { return }
-            changeDay(drag.width > 0 ? -1 : 1)
-        })
         .accessibilityScrollAction { edge in
             if edge == .leading { changeDay(-1) }
             if edge == .trailing { changeDay(1) }
@@ -66,6 +78,8 @@ struct DiaryScreen: View {
         .sensoryFeedback(.selection, trigger: model.day)
         .onChange(of: model.entryToReveal, initial: true) { _, id in
             guard let id else { return }
+            lastSaved = id
+            focusedEntry = id
             withAnimation(reducedMotion ? nil : .easeInOut(duration: 0.26)) {
                 if entries.last?.id == id || (entries.count <= 3 && !entries.isEmpty) {
                     position.scrollTo(edge: .bottom)
@@ -74,6 +88,12 @@ struct DiaryScreen: View {
                 }
             }
             model.entryToReveal = nil
+        }
+        .sensoryFeedback(.success, trigger: lastSaved) { _, value in value != nil }
+        .task(id: lastSaved) {
+            guard lastSaved != nil else { return }
+            do { try await Task.sleep(for: .seconds(1.5)) } catch { return }
+            withAnimation(reducedMotion ? nil : .easeOut(duration: 0.32)) { lastSaved = nil }
         }
         .accessibilityIdentifier("diaryScroll")
     }
@@ -94,12 +114,42 @@ struct DiaryScreen: View {
     }
 }
 
+/// Fail early on vertical motion so that the diary keeps its native scroll behavior.
+private struct DaySwipe: UIGestureRecognizerRepresentable {
+    let changeDay: (Int) -> Void
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+            guard let pan = gestureRecognizer as? UIPanGestureRecognizer else { return false }
+            let velocity = pan.velocity(in: pan.view)
+            return abs(velocity.x) > 2 * abs(velocity.y)
+        }
+    }
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+
+    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+        let pan = UIPanGestureRecognizer()
+        pan.maximumNumberOfTouches = 1
+        pan.delegate = context.coordinator
+        return pan
+    }
+
+    func handleUIGestureRecognizerAction(_ pan: UIPanGestureRecognizer, context: Context) {
+        guard pan.state == .ended else { return }
+        let drag = pan.translation(in: pan.view)
+        guard abs(drag.x) > max(60, 2 * abs(drag.y)) else { return }
+        changeDay(drag.x > 0 ? -1 : 1)
+    }
+}
+
 struct GlucoseCard: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var type
     @Environment(\.accessibilityReduceMotion) private var reducedMotion
     let samples: [Reading]
     let entries: [Entry]
+    let compact: Bool
 
     var body: some View {
         if let latest = samples.last {
@@ -107,7 +157,7 @@ struct GlucoseCard: View {
             let conflict = window.conflicts.contains(latest.time)
             let zone = conflict ? nil : model.diary.zone(for: latest)
             Button { model.open(.chart) } label: {
-                VStack(alignment: .leading, spacing: 13) {
+                VStack(alignment: .leading, spacing: compact ? 8 : 13) {
                     let header = type >= .xxxLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 7))
                                                    : AnyLayout(HStackLayout(spacing: 8))
                     header {
@@ -127,7 +177,7 @@ struct GlucoseCard: View {
                         values {
                             HStack(alignment: .firstTextBaseline, spacing: 7) {
                                 Text(latest.mmol.oneDecimal)
-                                    .font(.system(size: 55, weight: .semibold, design: .rounded)).tracking(-2.5)
+                                    .font(.system(size: compact ? 48 : 55, weight: .semibold, design: .rounded)).tracking(-2.5)
                                     .foregroundStyle(zone?.ink ?? Paint.ink).monospacedDigit()
                                     .contentTransition(.numericText())
                                     .animation(reducedMotion ? nil : .snappy(duration: 0.24), value: latest.id)
@@ -141,11 +191,11 @@ struct GlucoseCard: View {
                     }
                     if window.samples.count > 1 {
                         GlucosePlot(window: window, entries: entries.filter { $0.meal?.timing != .recorded },
-                                    height: 139, summary: true, range: model.diary.chartRange)
+                                    height: compact ? 100 : 139, summary: true, range: model.diary.chartRange)
                     }
                 }
                 .multilineTextAlignment(.leading)
-                .padding(19).frame(maxWidth: .infinity, alignment: .leading)
+                .padding(compact ? 15 : 19).frame(maxWidth: .infinity, alignment: .leading)
                 .background {
                     RoundedRectangle(cornerRadius: 28, style: .continuous).fill(Paint.paper)
                     if let zone {
