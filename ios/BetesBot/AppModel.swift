@@ -16,7 +16,7 @@ enum Page: Hashable, Identifiable {
     case calendar, settings, chart, add, notes, investigation, reviews, demo
     case watch, range, meal(String?)
     case edit(LogKind, String?), photo, sources, match(String, String)
-    case reminders, recipes, useRecipe(String)
+    case reminders, breakfastReminder, markBreakfast(String, Double), recipes, useRecipe(String)
     case check(String), checkInjection(String), prepareNote
     case record(String), timing(TimingRequest)
     var id: Self { self }
@@ -57,6 +57,11 @@ final class AppModel {
     }
 
     var isDemo: Bool { mode == .demo }
+
+    func requestNotificationAccess() async -> Bool {
+        guard !isDemo, storage != nil else { return false }
+        return (try? await LogNotifications.requestAccess()) == true
+    }
 
     func open(_ route: Page) {
         if modal == nil {
@@ -112,17 +117,17 @@ final class AppModel {
         copy.clearInvalidChecks()
         do {
             try storage?.write(copy, mode: mode)
-            let old = diary.reminderDates
+            let old = diary.notificationDates
             diary = copy
-            if old != copy.reminderDates, !isDemo, storage != nil {
-                let pending = copy.reminderDates
+            if old != copy.notificationDates, !isDemo, storage != nil {
+                let pending = copy.notificationDates
                 let previous = notificationTask
                 notificationTask = Task { [weak self] in
                     await previous?.value
                     do { try await LogNotifications.sync(from: old, to: pending) }
                     catch {
                         if self?.mode == .personal {
-                            self?.error = "Your record is saved. The log check will only be shown inside the diary."
+                            self?.error = "Your changes are saved. The reminder will only appear inside the diary."
                         }
                     }
                 }

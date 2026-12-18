@@ -4,6 +4,7 @@ struct MealEditor: View {
     @Environment(AppModel.self) private var model
     let id: String?
     var initialRecipeID: String?
+    var breakfastAmount: Double?
     // Keep the entry identity when navigating back from a suggested nutrition match.
     @State private var draftID = UUID().uuidString
     @State private var name = ""
@@ -170,6 +171,12 @@ struct MealEditor: View {
             portion = recipe.amount.compact
             carbs = recipe.totalCarbs?.compact ?? ""
             if recipe.id == DemoDiary.oats.id { period = .breakfast }
+            if let breakfastAmount {
+                period = .breakfast
+                portion = breakfastAmount.compact
+                carbs = recipe.carbs.map { ($0 * breakfastAmount).compact } ?? ""
+                time = .now
+            }
         }
         guard let entry = original, let meal = entry.meal else { return }
         name = meal.name

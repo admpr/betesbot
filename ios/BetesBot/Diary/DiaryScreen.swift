@@ -11,6 +11,7 @@ struct DiaryScreen: View {
                 TopBar(title: title, dateButton: true)
                 DayStrip().padding(.horizontal, -5)
                 GlucoseCard(samples: samples, entries: entries)
+                if model.diary.breakfastReminder != nil { BreakfastPrompt() }
                 if model.diary.reminderMeal != nil {
                     TimelineView(.periodic(from: .now, by: 30)) { context in
                         if let check = model.diary.pendingCheck(now: context.date) {

@@ -16,6 +16,8 @@ struct Diary: Codable, Equatable {
     var reminderMeal: MealPeriod?
     var reminderResponses: [String: CheckResponse] = [:]
     var reminderDates: [String: Date] = [:]
+    var breakfastReminder: BreakfastReminder?
+    var nextReminderOffer: Date?
     var dismissedPairs: Set<String> = []
     var demoDay: Date?
     var reviewRange: ClosedRange<Double>?

@@ -29,6 +29,14 @@ struct InsightsScreen: View {
                     } else if let latest = watch.reviews?.first {
                         LatestReview(event: latest)
                     }
+                    if model.diary.shouldOfferBreakfastReminder() {
+                        let count = model.diary.missingBreakfastTimes()
+                        RowLink(icon: "sunrise.fill", title: "Mark breakfast tomorrow?",
+                                detail: "The time was unclear on \(count) mornings this week. Choose a one-time reminder.",
+                                color: Paint.orange, fill: Paint.apricot) {
+                            model.open(.breakfastReminder)
+                        }.surface(padding: 15)
+                    }
                     VStack(spacing: 0) {
                         RowLink(icon: "chart.bar.xaxis", title: "See the evidence",
                                 detail: "\(report.included.count) included · \(report.excluded.count) excluded") {
@@ -165,6 +173,13 @@ struct WatchScreen: View {
                         }
                     }
                 }.surface()
+                if watch.status == .active && !model.isDemo {
+                    RowLink(icon: "sunrise.fill", title: "Breakfast time reminder",
+                            detail: model.diary.hasBreakfastReminder() ? "Scheduled once" : "Optional reminder for tomorrow",
+                            color: Paint.orange, fill: Paint.apricot) {
+                        model.open(.breakfastReminder)
+                    }.surface(padding: 15).accessibilityIdentifier("breakfastReminder")
+                }
             }
             if model.diary.recipes.isEmpty {
                 Footnote("Save a meal as a recipe to follow future breakfasts.", icon: "bookmark")

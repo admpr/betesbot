@@ -152,6 +152,8 @@ private struct PageView: View {
         case .sources: SourcesScreen()
         case .match(let id, let other): MatchScreen(mealID: id, nutritionID: other)
         case .reminders: ReminderSettingsScreen()
+        case .breakfastReminder: BreakfastReminderScreen()
+        case .markBreakfast(let recipe, let amount): MealEditor(id: nil, initialRecipeID: recipe, breakfastAmount: amount)
         case .recipes: RecipeScreen()
         case .useRecipe(let recipeID): MealEditor(id: nil, initialRecipeID: recipeID)
         case .check(let id): LogCheckScreen(id: id)
