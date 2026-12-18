@@ -57,6 +57,13 @@ struct Diary: Codable, Equatable {
         glucose.on(day, calendar: calendar)
     }
 
+    /// Removes an entry that the person added. Imported entries (LibreView, LibreLinkUp, Apple Health) stay,
+    /// because the next sync would add them again.
+    mutating func remove(_ id: String) {
+        guard let entry = entry(id), entry.canDelete else { return }
+        entries.removeAll { $0.id == id }
+    }
+
     mutating func correct(_ id: String, to replacement: Record) {
         guard let i = entries.firstIndex(where: { $0.id == id }) else { return }
         entries[i].correct(to: replacement)

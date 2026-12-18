@@ -92,3 +92,29 @@ struct Glint: Shape {
         return path
     }
 }
+
+/// The solid BetesBot silhouette with cut-out eyes, as a template image for the tab bar.
+@MainActor
+enum BotGlyph {
+    static let image: UIImage = {
+        let size: CGFloat = 27
+        let body = size * 0.89
+        let glyph = ZStack {
+            BubbleShape().fill(.black)
+            HStack(spacing: body * 0.19) {
+                ForEach(0..<2, id: \.self) { _ in
+                    Capsule().fill(.black).frame(width: body * 0.128, height: body * 0.264)
+                }
+            }
+            .offset(x: body * 0.018, y: -body * 0.011)
+            .blendMode(.destinationOut)
+        }
+        .compositingGroup()
+        .frame(width: body, height: size * 0.8)
+        .rotationEffect(.degrees(-8))
+        .frame(width: size, height: size)
+        let renderer = ImageRenderer(content: glyph)
+        renderer.scale = 3
+        return (renderer.uiImage ?? UIImage()).withRenderingMode(.alwaysTemplate)
+    }()
+}

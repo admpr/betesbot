@@ -110,7 +110,7 @@ struct NoteScreen: View {
             summary = stale ? generated : (model.diary.editedSummary ?? generated)
             loaded = true
         }
-        .safeAreaInset(edge: .bottom) {
+        .primaryAction {
             Button("Save draft") {
                 writing = false
                 if model.change(nil, { diary in
@@ -127,7 +127,6 @@ struct NoteScreen: View {
                 }
             }
             .buttonStyle(ActionStyle()).accessibilityIdentifier("saveNote")
-            .padding(.horizontal, 20).padding(.vertical, 10).background(Paint.sheet)
         }
         .sheetTitle("Visit note")
     }

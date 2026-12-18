@@ -5,6 +5,7 @@ struct RecordScreen: View {
     let id: String
     @State private var restoring = false
     @State private var unlinking = false
+    @State private var deleting = false
 
     var body: some View {
         let diary = model.diary
@@ -21,7 +22,7 @@ struct RecordScreen: View {
                              : "This is when the entry was saved. It might be different from when you ate.",
                              icon: "clock.badge.questionmark")
                     if morning?.outcome == .timeNeeded && diary.watch?.status == .active {
-                        Button("Check breakfast time") { model.openTiming(id) }.buttonStyle(ActionStyle())
+                        Button("Check breakfast time") { model.openTiming(id) }.buttonStyle(GlassSaveStyle(tint: item.details.tint))
                             .accessibilityIdentifier("checkBreakfast")
                     }
                 }
@@ -38,49 +39,76 @@ struct RecordScreen: View {
                                 .font(.rounded(.subheadline, .bold))
                             Text(morning.outcome.rawValue).font(.subheadline).foregroundStyle(Paint.dim)
                         }
-                    }.surface(Paint.sky, padding: 14)
+                    }.glassCard()
                 }
                 if !item.value.note.isEmpty {
-                    InputCard("Note") { Text(item.value.note).font(.body).textSelection(.enabled) }
+                    VStack(alignment: .leading, spacing: 8) {
+                        FieldLabel("Note")
+                        Text(item.value.note).font(.body).textSelection(.enabled).glassCard()
+                    }
                 }
                 sources(item)
                 if !raw.history.isEmpty { history(raw) }
-                if let page = editPage(item) {
-                    Button("Edit entry") { model.open(page) }.buttonStyle(ActionStyle(secondary: true))
-                        .accessibilityIdentifier("editEntry")
-                }
             } else {
                 ContentUnavailableView("Entry unavailable", systemImage: "doc.questionmark")
             }
         }
         .sheetTitle("Diary entry")
+        .primaryAction(model.diary.entry(id) != nil) { actions }
+    }
+
+    /// Edit in the kind color, delete in red. Both float over the bottom of the sheet.
+    @ViewBuilder private var actions: some View {
+        if let raw = model.diary.entry(id) {
+            let item = model.diary.visibleEntries.first(where: { $0.id == id }) ?? raw
+            HStack(spacing: 10) {
+                if let page = editPage(item) {
+                    Button { model.open(page) } label: { Label("Edit entry", systemImage: "pencil") }
+                        .buttonStyle(GlassSaveStyle(tint: item.details.tint))
+                        .accessibilityIdentifier("editEntry")
+                }
+                if raw.canDelete {
+                    Button(role: .destructive) { deleting = true } label: { Label("Delete", systemImage: "trash") }
+                        .buttonStyle(GlassSaveStyle(tint: Color(rgb: 0xFF453A)))
+                        .accessibilityLabel("Delete entry")
+                        .accessibilityIdentifier("deleteEntry")
+                        .confirmationDialog("Delete this entry?", isPresented: $deleting, titleVisibility: .visible) {
+                            Button("Delete entry", role: .destructive) { model.delete(id) }
+                        } message: {
+                            Text("It will be removed from your diary on this iPhone.")
+                        }
+                }
+            }
+        }
     }
 
     private func header(_ item: Entry) -> some View {
-        VStack(alignment: .leading, spacing: 15) {
+        VStack(alignment: .leading, spacing: 16) {
             if item.meal?.hasDemoPhoto == true {
                 Image("Oats").resizable().scaledToFill().frame(maxWidth: .infinity).frame(height: 154)
-                    .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
                     .accessibilityLabel("Staged photo of two jars of overnight oats")
             }
-            HStack(spacing: 12) {
-                TileIcon(symbol: item.details.symbol, color: item.details.color, background: item.details.fill, size: 52)
-                VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 14) {
+                Image(systemName: item.details.symbol)
+                    .font(.system(size: 22, weight: .semibold))
+                    .foregroundStyle(Color(rgb: 0x111111))
+                    .frame(width: 54, height: 54)
+                    .background(item.details.tint, in: Circle())
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 3) {
                     Text(item.details.title).font(.rounded(.title2, .bold)).tracking(-0.45)
-                    Text(timeLabel(item)).font(.subheadline).foregroundStyle(Paint.dim)
+                    Text(timeLabel(item)).font(.rounded(.subheadline)).foregroundStyle(Paint.dim)
                 }
             }
-            HStack(spacing: 8) {
-                if let meal = item.meal {
-                    Text(meal.period.rawValue)
-                    if !item.source.isHealth {
-                        Text("· \(meal.portion)")
-                    }
-                    Text("·")
-                }
-                Text(item.details.amount)
-            }.font(.rounded(.subheadline)).foregroundStyle(Paint.ink)
+            Text(item.details.amount).font(.rounded(.largeTitle, .bold)).tracking(-0.6)
+            if let meal = item.meal {
+                Text(item.source.isHealth ? meal.period.rawValue : "\(meal.period.rawValue) · \(meal.portion)")
+                    .font(.rounded(.subheadline)).foregroundStyle(Paint.dim)
+                    .padding(.top, -10)
+            }
         }
+        .glassCard()
     }
 
     private func timeLabel(_ item: Entry) -> String {
@@ -113,11 +141,13 @@ struct RecordScreen: View {
                 Footnote("There are no readings near this entry.", icon: "clock")
             }
         }
-        .surface()
+        .glassCard()
     }
 
     @ViewBuilder private func sources(_ item: Entry) -> some View {
-        InputCard("Sources") {
+        VStack(alignment: .leading, spacing: 8) {
+          FieldLabel("Source")
+          VStack(alignment: .leading, spacing: 13) {
             Label(item.source.name, systemImage: item.source.isHealth ? "heart.fill" : "doc.text")
                 .font(.rounded(.subheadline))
             if let linkedID = item.meal?.nutritionID, let linked = model.diary.entry(linkedID) {
@@ -140,6 +170,8 @@ struct RecordScreen: View {
                 Button("Check possible match with \(other.source.name)") { model.open(.match(id, other.id)) }
                     .font(.rounded(.subheadline)).accessibilityIdentifier("reconsiderMatch")
             }
+          }
+          .glassCard()
         }
     }
 
@@ -164,7 +196,7 @@ struct RecordScreen: View {
                 }
             }.padding(.top, 12)
         }
-        .font(.rounded(.headline)).surface()
+        .font(.rounded(.headline)).glassCard()
         .confirmationDialog("Restore the original entry?", isPresented: $restoring, titleVisibility: .visible) {
             Button("Restore original") {
                 if model.change("You restored the original entry.", { $0.correct(id, to: entry.original) }) {

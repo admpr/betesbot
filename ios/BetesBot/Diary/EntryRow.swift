@@ -20,6 +20,16 @@ extension Details {
         }
     }
 
+    /// The bright kind color of the add card and the editors.
+    var tint: Color {
+        switch self {
+        case .meal, .dailyTotal: Color(rgb: 0xF5A04A)
+        case .workout: Color(rgb: 0x3CCB9F)
+        case .injection: Color(rgb: 0xA77BF5)
+        case .glucose: Color(rgb: 0xF2606F)
+        }
+    }
+
     var fill: Color {
         switch self {
         case .meal, .dailyTotal: Paint.apricot
@@ -76,6 +86,7 @@ struct EntryRow: View {
         .buttonStyle(TouchStyle())
         .accessibilityValue(showsSource ? "" : source)
         .accessibilityIdentifier("entry.\(entry.id)")
+        .entryMenu(entry)
     }
 
     @ViewBuilder private var entryTime: some View {
@@ -137,6 +148,7 @@ struct TimelineRow: View {
             .buttonStyle(TouchStyle())
             .accessibilityValue(source)
             .accessibilityIdentifier("entry.\(entry.id)")
+            .entryMenu(entry)
         }
     }
 
@@ -193,4 +205,30 @@ struct TimelineRow: View {
         }
         return entry.source.name
     }
+}
+
+/// The long press menu of a diary entry: open it, or delete an entry that the person added.
+private struct EntryMenu: ViewModifier {
+    @Environment(AppModel.self) private var model
+    let entry: Entry
+    @State private var deleting = false
+
+    func body(content: Content) -> some View {
+        content
+            .contextMenu {
+                Button("Open entry", systemImage: "doc.text") { model.open(.record(entry.id)) }
+                if entry.canDelete {
+                    Button("Delete entry", systemImage: "trash", role: .destructive) { deleting = true }
+                }
+            }
+            .confirmationDialog("Delete \(entry.details.title)?", isPresented: $deleting, titleVisibility: .visible) {
+                Button("Delete entry", role: .destructive) { model.delete(entry.id) }
+            } message: {
+                Text("It will be removed from your diary on this iPhone.")
+            }
+    }
+}
+
+extension View {
+    func entryMenu(_ entry: Entry) -> some View { modifier(EntryMenu(entry: entry)) }
 }

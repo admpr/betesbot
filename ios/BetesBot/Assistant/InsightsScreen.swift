@@ -8,7 +8,6 @@ struct InsightsScreen: View {
         let report = model.diary.comparison
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 15) {
-                TopBar(title: "Insights")
                 if let watch = model.diary.watch {
                     VStack(alignment: .leading, spacing: 9) {
                         Text("Breakfast before or after training?")
@@ -75,8 +74,9 @@ struct InsightsScreen: View {
                     }
                 }
             }
-            .padding(.horizontal, 20).padding(.bottom, 16)
+            .padding(.horizontal, 20).padding(.top, 14).padding(.bottom, 16)
         }
+        .sheetTitle("Insights")
     }
 
     private var stacked: Bool {
@@ -216,19 +216,20 @@ struct WatchScreen: View {
                             .font(.footnote).foregroundStyle(Paint.orange)
                     }
                 }.font(.rounded(.body)).surface()
-                if model.diary.watch?.recipeID != recipeID || model.diary.watch?.servings != servings {
-                    Button(model.diary.watch == nil ? "Follow this question" : "Replace saved question") {
-                        guard !recipeID.isEmpty, let servings else { return }
-                        if model.change(nil, { diary in diary.watch = BreakfastWatch(recipeID: recipeID, servings: servings) }) {
-                            model.show(.insights)
-                        }
-                    }.buttonStyle(ActionStyle()).disabled(recipeID.isEmpty || servings == nil)
-                        .accessibilityIdentifier("confirmWatch")
-                }
             }
             Footnote("I check again when your diary changes. Pausing freezes the comparison. Stopping closes pending requests and keeps your saved result.", icon: "lock")
         }
         .sheetTitle("Follow a question")
+        .primaryAction(!model.diary.recipes.isEmpty
+                       && (model.diary.watch?.recipeID != recipeID || model.diary.watch?.servings != servings)) {
+            Button(model.diary.watch == nil ? "Follow this question" : "Replace saved question") {
+                guard !recipeID.isEmpty, let servings else { return }
+                if model.change(nil, { diary in diary.watch = BreakfastWatch(recipeID: recipeID, servings: servings) }) {
+                    model.showInsights()
+                }
+            }.buttonStyle(ActionStyle()).disabled(recipeID.isEmpty || servings == nil)
+                .accessibilityIdentifier("confirmWatch")
+        }
         .onAppear {
             recipeID = model.diary.watch?.recipeID ?? model.diary.recipes.first?.id ?? ""
             portion = (model.diary.watch?.servings ?? model.diary.recipes.first?.amount ?? 1).compact
@@ -240,6 +241,6 @@ struct WatchScreen: View {
 
     private func setStatus(_ status: BreakfastWatch.Status) {
         let report = model.diary.comparison
-        if model.change(nil, { $0.watch?.setStatus(status, report: report) }) { model.show(.insights) }
+        if model.change(nil, { $0.watch?.setStatus(status, report: report) }) { model.showInsights() }
     }
 }

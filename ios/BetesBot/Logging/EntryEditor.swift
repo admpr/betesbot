@@ -10,11 +10,8 @@ struct EntryEditor: View {
     @State private var quantity = ""
     @State private var note = ""
     @State private var validation: String?
-    @State private var confirmingInjection = false
     @State private var isMg = false
     @State private var loaded = false
-    private enum Field { case title, amount, note }
-    @FocusState private var focused: Field?
 
     private var original: Entry? { id.flatMap(model.diary.entry) }
     private var units: String { isMg ? "mg/dL" : "mmol/L" }
@@ -40,140 +37,92 @@ struct EntryEditor: View {
         }
     }
 
-    @ViewBuilder private var editor: some View {
-        if confirmingInjection, let amount = quantity.diaryNumber, amount > 0 {
-            injectionReview(Injection(name: title.trimmed, units: amount))
-        } else {
-            fields
-        }
+    private var editor: some View { fields }
+
+    /// Insulin names from earlier injections, newest first, for one-tap choice.
+    private var recentInsulins: [String] {
+        var seen = Set<String>()
+        return model.diary.entries.sorted { $0.time > $1.time }.compactMap { entry -> String? in
+            guard case .injection(let injection) = entry.details, seen.insert(injection.name).inserted else { return nil }
+            return injection.name
+        }.prefix(4).map { $0 }
     }
 
-    private func injectionReview(_ injection: Injection) -> some View {
-        SheetBody {
-            VStack(alignment: .leading, spacing: 10) {
-                TileIcon(symbol: "syringe.fill", color: Paint.violet, background: Paint.lilac, size: 54)
-                Text("Check your entry").font(.rounded(.title, .bold))
-                Text("Confirm only if these details match an injection you already took.")
-                    .foregroundStyle(Paint.dim)
-            }
-            InputCard {
-                Text(injection.name).font(.rounded(.title2, .bold))
-                Hairline()
-                LabeledContent("Amount taken", value: Details.injection(injection).amount)
-                Hairline()
-                LabeledContent("Taken at", value: "\(date.shortDay) · \(date.clock)")
-                if !note.trimmed.isEmpty { Hairline(); Text(note.trimmed) }
-            }
-            let similar = model.diary.entries(on: date).filter {
-                guard $0.id != id, case .injection = $0.details else { return false }
-                return abs($0.time.timeIntervalSince(date)) <= 90 * 60
-            }
-            if !similar.isEmpty {
-                InputCard("Already in your diary") {
-                    ForEach(similar) { item in
-                        LabeledContent("\(item.time.clock) · \(item.details.title)", value: item.details.amount)
-                    }
-                    Footnote("Check whether you’ve already logged this injection.", icon: "doc.on.doc")
-                }
-            }
-            Footnote("This only saves a diary entry. BetesBot doesn’t calculate doses.", icon: "lock")
-            Button("Confirm and save") {
-                save(.injection(injection))
-            }
-            .buttonStyle(ActionStyle()).accessibilityIdentifier("confirmInjection")
-            Button("Edit details") { confirmingInjection = false }
-                .buttonStyle(ActionStyle(secondary: true)).accessibilityIdentifier("editInjection")
-        }
-        .sheetTitle("Review injection")
+    /// Workout names from earlier entries, newest first.
+    private var recentWorkouts: [String] {
+        var seen = Set<String>()
+        return model.diary.entries.sorted { $0.time > $1.time }.compactMap { entry -> String? in
+            guard case .workout(let workout) = entry.details, seen.insert(workout.name).inserted else { return nil }
+            return workout.name
+        }.prefix(4).map { $0 }
     }
 
     private var fields: some View {
         SheetBody {
             switch kind {
-            case .workout:
-                InputCard("Workout details") {
-                    TextRow(title: "Activity", placeholder: "e.g. Cycling", text: $title, identifier: "workoutName")
-                        .focused($focused, equals: .title).submitLabel(.next).onSubmit { focused = .amount }
-                    Hairline()
-                    TextRow(title: "Duration", placeholder: "Minutes", text: $quantity,
-                            number: true, suffix: "min", identifier: "duration")
-                        .focused($focused, equals: .amount)
-                    Hairline()
-                    TimeRow(label: "Started", time: $date)
-                    if let minutes = Int(quantity.trimmed), (1...1440).contains(minutes) {
-                        Text("Ends at \(date.offset(minutes: minutes).clock)").font(.footnote).foregroundStyle(Paint.dim)
-                    }
-                }
             case .injection:
-                InputCard("Injection already taken") {
-                    TextRow(title: "Insulin type", placeholder: "Type or name", text: $title, identifier: "insulinName")
-                        .focused($focused, equals: .title).submitLabel(.next).onSubmit { focused = .amount }
-                    Hairline()
-                    TextRow(title: "Amount taken", placeholder: "Units", text: $quantity,
-                            number: true, suffix: "units", identifier: "insulinUnits")
-                        .focused($focused, equals: .amount)
-                    Hairline()
-                    TimeRow(label: "Taken", time: $date)
-                }
-                Footnote("Only record an injection you already took. This entry won’t calculate or recommend a dose.", icon: "syringe")
-                    .surface(Paint.lilac, radius: 20, padding: 15)
-                let already = model.diary.entries(on: date).filter {
-                    if case .injection = $0.details { return $0.id != id }
-                    return false
-                }
-                if !already.isEmpty {
-                    InputCard("Confirmed on \(date.shortDay)") {
-                        ForEach(already) { item in
-                            HStack {
-                                Text("\(item.time.clock) · \(item.details.title)")
-                                Spacer()
-                                Text(item.details.amount)
-                            }.font(.subheadline)
-                        }
+                BigNumberField(label: "Units taken", text: $quantity,
+                               unit: quantity.diaryNumber == 1 ? "unit" : "units",
+                               identifier: "insulinUnits", autofocus: id == nil)
+                VStack(alignment: .leading, spacing: 8) {
+                    FieldLabel("Insulin")
+                    if !recentInsulins.isEmpty {
+                        ChoiceChips(options: recentInsulins.map { ($0, $0) }, selection: $title, tint: Paint.violet)
                     }
+                    GlassField(placeholder: "Type or name", text: $title, identifier: "insulinName", label: "Insulin type")
                 }
+                WhenRow(label: "Taken", time: $date)
+                let similar = model.diary.entries(on: date).filter {
+                    guard $0.id != id, case .injection = $0.details else { return false }
+                    return abs($0.time.timeIntervalSince(date)) <= 90 * 60
+                }
+                if let first = similar.first {
+                    Footnote("Already logged at \(first.time.clock): \(first.details.amount) \(first.details.title).", icon: "doc.on.doc")
+                }
+            case .workout:
+                BigNumberField(label: "Duration", text: $quantity, unit: "min", identifier: "duration", autofocus: id == nil)
+                VStack(alignment: .leading, spacing: 8) {
+                    FieldLabel("Activity")
+                    if !recentWorkouts.isEmpty {
+                        ChoiceChips(options: recentWorkouts.map { ($0, $0) }, selection: $title, tint: Color(rgb: 0x3CCB9F))
+                    }
+                    GlassField(placeholder: "e.g. Cycling", text: $title, identifier: "workoutName", label: "Activity")
+                }
+                WhenRow(label: "Started", time: $date)
             case .glucose:
-                InputCard("Measured reading") {
-                    Picker("Units", selection: $isMg) {
-                        Text("mmol/L").tag(false)
-                        Text("mg/dL").tag(true)
-                    }
-                    .pickerStyle(.segmented)
-                    .onChange(of: isMg) { _, _ in quantity = "" }
-                    TextRow(title: "Glucose", placeholder: "Value", text: $quantity,
-                            number: true, suffix: units, identifier: "glucoseValue")
-                        .focused($focused, equals: .amount)
-                    Hairline()
-                    TimeRow(label: "Measured", time: $date)
+                BigNumberField(label: "Measured glucose", text: $quantity, unit: units, identifier: "glucoseValue", autofocus: id == nil)
+                Picker("Units", selection: $isMg) {
+                    Text("mmol/L").tag(false)
+                    Text("mg/dL").tag(true)
                 }
-                Footnote("Enter a value you measured. The diary shows readings in mmol/L and doesn’t provide alerts.")
+                .pickerStyle(.segmented)
+                .controlSize(.large)
+                .onChange(of: isMg) { _, _ in quantity = "" }
+                WhenRow(label: "Measured", time: $date)
             }
-            MemoField(value: $note).focused($focused, equals: .note)
             if let original {
                 Footnote("Originally from \(original.source.name). This correction only changes your diary.", icon: "clock.arrow.circlepath")
             }
         }
         .onAppear { load() }
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                if focused != nil {
-                    Button(focused == .title ? "Next" : "Done") {
-                        focused = focused == .title ? .amount : nil
-                    }.fontWeight(.semibold)
-                }
-            }
-        }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            EditorFooter(title: kind == .injection ? "Review injection" : id == nil ? "Save entry" : "Save correction",
-                         error: validation) { submit() }
+        .primaryAction {
+            EditorFooter(title: id == nil ? "Save" : "Save correction", error: validation, tint: kindColor) { submit() }
         }
         .sheetTitle(id == nil ? "Log \(kind.rawValue.lowercased())" : "Edit entry")
+    }
+
+    private var kindColor: Color {
+        switch kind {
+        case .injection: Color(rgb: 0xA77BF5)
+        case .workout: Color(rgb: 0x3CCB9F)
+        case .glucose: Color(rgb: 0xF2606F)
+        }
     }
 
     private func load() {
         guard !loaded else { return }
         loaded = true
-        date = model.logTime
+        date = .now
         if model.isDemo, let checkID, let entry = model.diary.entry(checkID) { date = entry.time }
         guard let original else { return }
         date = original.time
@@ -192,9 +141,8 @@ struct EntryEditor: View {
     }
 
     private func submit() {
-        focused = nil
         validation = nil
-        if let checkID, !model.diary.canRespondToCheck(checkID) { confirmingInjection = false; return }
+        if let checkID, !model.diary.canRespondToCheck(checkID) { return }
         guard model.isDemo || date <= .now else { validation = "Choose a time in the past."; return }
         switch kind {
         case .workout:
@@ -210,7 +158,7 @@ struct EntryEditor: View {
                 validation = "Check the number of units you already took."
                 return
             }
-            confirmingInjection = true
+            save(.injection(Injection(name: title.trimmed, units: units)))
         case .glucose:
             guard let reading = quantity.diaryNumber, reading > 0 else {
                 validation = "Enter a measured value in \(units)."
