@@ -13,7 +13,7 @@ enum AppTab: String, CaseIterable {
 }
 
 enum Page: Hashable, Identifiable {
-    case calendar, settings, chart, add, notes, investigation, reviews, demo
+    case calendar, settings, chart, add, notes, investigation, reviews, demo, demoReply
     case watch, range, meal(String?)
     case edit(LogKind, String?), photo, sources, match(String, String)
     case reminders, breakfastReminder, markBreakfast(String, Double), recipes, useRecipe(String)
