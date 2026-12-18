@@ -63,13 +63,15 @@ struct TimingScreen: View {
         let before = start.offset(minutes: -15)
         let after = finish.offset(minutes: 20)
         return SheetBody {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 7) {
                 Text("When did you start eating?")
                     .font(.rounded(.title, .bold)).tracking(-0.7)
-                Text("\(entry.details.title) was saved at \(entry.original.time.clock). Your workout ran from \(start.clock) to \(finish.clock).")
+                Text("\(entry.details.title) · Saved at \(entry.original.time.clock)")
                     .font(.body).foregroundStyle(Paint.dim).fixedSize(horizontal: false, vertical: true)
             }
             .padding(.horizontal, 2)
+            BreakfastTimeline(start: start, finish: finish, saved: entry.original.time,
+                              proposed: time, unknown: choice == .unknown)
             VStack(spacing: 10) {
                 option(.before, title: "15 min before training", value: before.clock, icon: "arrow.left",
                        id: "beforeTraining")
@@ -107,18 +109,11 @@ struct TimingScreen: View {
                 }
             }
             if let time {
-                HStack(spacing: 12) {
-                    TileIcon(symbol: "fork.knife", color: Paint.orange, background: Paint.apricot)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Breakfast at \(time.clock)").font(.rounded(.headline, .bold))
-                        Text(windowDescription(time, start, finish)).font(.subheadline).foregroundStyle(Paint.dim)
-                    }
-                }
-                .surface(padding: 15)
+                Footnote(windowDescription(time, start, finish), icon: "clock")
             } else if choice == .unknown {
                 Footnote("I’ll keep the meal, leave it out of this comparison and stop asking about it.", icon: "checkmark.circle")
             } else {
-                Footnote("I’ll use your answer to compare the next two hours. I won’t infer a meal time from your glucose.", icon: "clock")
+                Footnote("I’ll use the time you ate to compare two hours of readings. The original save time stays in your diary.", icon: "clock")
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -186,9 +181,17 @@ struct TimingScreen: View {
     }
 
     private func windowDescription(_ date: Date, _ start: Date, _ end: Date) -> String {
+        guard Calendar.current.isDate(date, inSameDayAs: start) else {
+            return "This falls on a different day. Choose a time on \(start.shortDay)."
+        }
         if date >= start && date < end { return "During training. This morning will be left out." }
-        let offset = Int(abs(date.timeIntervalSince(date < start ? start : end)) / 60)
-        return date < start ? "\(offset) min before training" : "\(offset) min after training"
+        if Calendar.current.component(.hour, from: date) >= 12 {
+            return "This time is after the morning window. I’ll save the time and leave this meal out."
+        }
+        guard model.diary.readings(on: date).window(at: date) != nil else {
+            return "I’ll save the time and wait for enough readings to compare this morning."
+        }
+        return "I’ll compare the readings near \(date.clock) and \(date.offset(minutes: 120).clock). The original save time stays in your diary."
     }
 
     private func confirm(_ time: Date?) {
@@ -207,9 +210,14 @@ struct TimingScreen: View {
 
     private func result(morning: Morning) -> some View {
         let report = model.diary.comparison
-        let equal = report.first != nil && report.first == report.second
-        let title = !morning.outcome.counted ? "Meal kept, morning excluded." :
-            equal ? "The difference disappeared." : "The comparison changed."
+        let equal = report.mediansMatch
+        let title: String
+        if !morning.outcome.counted { title = "Meal kept, morning excluded." }
+        else if equal && previous?.mediansMatch == false && previous?.first != nil && previous?.second != nil {
+            title = "The difference disappeared."
+        } else if equal { title = "The two medians match." }
+        else if previous?.first == report.first && previous?.second == report.second { title = "The medians stayed the same." }
+        else { title = "The comparison changed." }
         return SheetBody {
             VStack(alignment: .leading, spacing: 9) {
                 Text(title).font(.rounded(.title, .bold)).tracking(-0.7).accessibilityIdentifier("resultTitle")

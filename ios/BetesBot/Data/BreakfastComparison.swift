@@ -63,6 +63,10 @@ struct Comparison: Codable, Equatable {
     var pending: Morning? { mornings.first { $0.outcome == .timeNeeded } }
     var first: Double? { median(for: .breakfastFirst) }
     var second: Double? { median(for: .workoutFirst) }
+    var mediansMatch: Bool {
+        guard let first, let second else { return false }
+        return abs(first - second) < 0.001
+    }
 
     func values(for order: Morning.Outcome) -> [Double] {
         mornings.filter { $0.outcome == order }.compactMap(\.change)
@@ -79,7 +83,7 @@ struct Comparison: Codable, Equatable {
         guard let first, let second else {
             return "I need at least one morning in each group to compare them."
         }
-        if abs(first - second) < 0.001 {
+        if mediansMatch {
             return "The median two-hour change was \(first.change) mmol/L in both groups."
         }
         return "The median two-hour change was \(first.change) mmol/L with breakfast first and \(second.change) mmol/L with a workout first."

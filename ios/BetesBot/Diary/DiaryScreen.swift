@@ -82,20 +82,26 @@ struct GlucoseCard: View {
         VStack(alignment: .leading, spacing: 8) {
             if let last = samples.last {
                 let window = TraceWindow(day: model.day, samples: samples, hours: hours)
-                HStack(spacing: 6) {
-                    Image(systemName: "drop.fill").font(.footnote).foregroundStyle(Paint.blue)
-                    Text("Glucose").font(.rounded(.subheadline, .bold))
-                    Spacer(minLength: 4)
+                let stacked = type >= .xxxLarge
+                let header = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 7))
+                                     : AnyLayout(HStackLayout(spacing: 6))
+                header {
+                    HStack(spacing: 6) {
+                        Image(systemName: "drop.fill").font(.footnote).foregroundStyle(Paint.blue)
+                        Text("Glucose").font(.rounded(.subheadline, .bold))
+                    }
+                    if !stacked { Spacer(minLength: 4) }
                     Button { model.open(.chart) } label: {
                         HStack(spacing: 6) {
                             Text("\(last.source.name) · \(last.time.clock)")
-                                .font(.rounded(.footnote, .medium)).lineLimit(1).minimumScaleFactor(0.75)
+                                .font(.rounded(.footnote, .medium)).multilineTextAlignment(.leading)
+                                .fixedSize(horizontal: false, vertical: true)
                             Image(systemName: "arrow.up.left.and.arrow.down.right").font(.caption.weight(.semibold))
                         }
                         .foregroundStyle(Paint.dim)
-                        .padding(.vertical, 9).contentShape(.rect)
+                        .frame(minHeight: 44).contentShape(.rect)
                     }
-                    .buttonStyle(TouchStyle()).padding(.vertical, -8)
+                    .buttonStyle(TouchStyle()).padding(.vertical, stacked ? -4 : -11)
                     .accessibilityLabel("Open readings. Last recorded at \(last.time.clock) by \(last.source.name).")
                     .accessibilityIdentifier("openChart")
                 }
@@ -224,6 +230,7 @@ struct DiaryPrompt: View {
 struct PromptCard: View {
     let eyebrow: String
     let title: String
+    var subject: Entry?
     let action: () -> Void
     @Environment(\.dynamicTypeSize) private var type
 
@@ -231,7 +238,17 @@ struct PromptCard: View {
         Button(action: action) {
             HStack(spacing: 12) {
                 if !type.isAccessibilitySize {
-                    BotMark(size: 54, animated: true).padding(.leading, -3)
+                    if let subject {
+                        if subject.meal?.hasDemoPhoto == true {
+                            Image("Oats").resizable().scaledToFill().frame(width: 48, height: 48)
+                                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                .accessibilityHidden(true)
+                        } else {
+                            TileIcon(symbol: "fork.knife", color: Paint.orange, background: Paint.apricot)
+                        }
+                    } else {
+                        BotMark(size: 54, animated: true).padding(.leading, -3)
+                    }
                 }
                 VStack(alignment: .leading, spacing: 6) {
                     Text(eyebrow).font(.rounded(.footnote, .bold)).foregroundStyle(Paint.tint)

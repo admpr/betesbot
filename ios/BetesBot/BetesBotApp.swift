@@ -62,9 +62,10 @@ struct AppRoot: View {
                         .padding(.horizontal, 20)
                         .padding(.bottom, 4)
                         .background(alignment: .bottom) {
-                            LinearGradient(colors: [Paint.canvas.opacity(0), Paint.canvas.opacity(0.94), Paint.canvas],
+                            LinearGradient(colors: [Paint.canvas.opacity(0), Paint.canvas.opacity(0.83), Paint.canvas],
                                            startPoint: .top, endPoint: .bottom)
-                                .frame(height: 116).ignoresSafeArea(edges: .bottom).allowsHitTesting(false)
+                                .frame(maxWidth: .infinity).frame(height: 94)
+                                .ignoresSafeArea(edges: .bottom).allowsHitTesting(false)
                         }
                     }
                     if let message = model.message {
