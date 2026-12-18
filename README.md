@@ -14,6 +14,14 @@ BetesBot is an iPhone diary for people with type 1 diabetes. It brings meals, wo
   <img src="docs/images/05-Training-Comparison.png" width="19%" alt="Insights comparing median changes: breakfast first +0.8 and workout first +1.4 mmol/L, with 6 mornings included and 1 left out">
 </p>
 
+### Screen recording
+
+<a href="docs/videos/ScreenRecording_12-18-2026%2018-28-56_1.MP4">
+  <img src="docs/videos/preview.jpg" width="240" alt="Log insulin form with 2 units of Demo insulin and the current time. Open the 26-second iPhone screen recording.">
+</a>
+
+[Watch the 26-second recording on iPhone](docs/videos/ScreenRecording_12-18-2026%2018-28-56_1.MP4): a LibreLink reading, a quick insulin entry, the diary timeline and the Assistant chat bar.
+
 ## Try it in a minute
 
 Open [BetesBot.xcodeproj](ios/BetesBot.xcodeproj) in Xcode. Choose the **BetesBot** scheme and an iPhone simulator, then press **Run**. The first launch opens a fictional diary. No account, health permissions, network connection or API key is needed for the replay.
