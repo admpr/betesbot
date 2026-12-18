@@ -250,14 +250,12 @@ struct MatchScreen: View {
         SheetBody {
             if let meal = model.diary.entry(mealID), let nutrition = model.diary.entry(nutritionID) {
                 Text("Is this the same meal?").font(.rounded(.title, .bold)).tracking(-0.65)
-                Text("The times are close. Only link these entries if they describe the same food.")
-                    .foregroundStyle(Paint.dim)
                 VStack(spacing: 0) {
                     EntryRow(entry: meal)
                     Hairline()
                     EntryRow(entry: nutrition)
                 }.surface(padding: 14)
-                Footnote("I’ll keep \(nutrition.details.amount) from \(nutrition.source.name) and the meal time from your diary. You can unlink them later.", icon: "link")
+                Footnote("Use \(nutrition.details.amount) from \(nutrition.source.name) and your diary’s meal time. You can unlink later.", icon: "link")
                 Button("Link as one meal") {
                     if model.change("The two records were confirmed as one meal.", { $0.match(meal: mealID, with: nutritionID) }) {
                         model.day = meal.time

@@ -4,6 +4,37 @@ import XCTest
 final class TraceWindowTests: XCTestCase {
     let day = Date.now.at(7)
 
+    func testSaveTimeHasNoMealPinAndUnknownHasNoTimeMarker() throws {
+        var diary = DemoDiary.make(day: day)
+        let window = TraceWindow(day: day, samples: diary.readings(on: day), hours: 6)
+        let events = window.events(diary.entries(on: day), width: 292, height: 124)
+        let saved = try XCTUnwrap(events.first { $0.id == DemoDiary.photoID })
+        XCTAssertEqual(saved.kind, .saved)
+        XCTAssertFalse(window.samples.contains { sample in
+            saved.badge.contains(CGPoint(x: window.x(sample.time, width: 292), y: window.y(sample.mmol, height: 124)))
+        })
+        diary.setMealTime(DemoDiary.photoID, to: nil)
+        XCTAssertEqual(window.events(diary.entries(on: day), width: 292, height: 124).map(\.id), [DemoDiary.workoutID])
+    }
+
+    func testNearbyMealAndWorkoutHaveSeparateLabelsAtTheSameTimesAcrossZoomLevels() throws {
+        var diary = DemoDiary.make(day: day)
+        diary.setMealTime(DemoDiary.photoID, to: day.at(7, 45))
+        for width: CGFloat in [225, 285, 344] {
+            for hours in [6, 12, 24] {
+                let window = TraceWindow(day: day, samples: diary.readings(on: day), hours: hours)
+                let events = window.events(diary.entries(on: day), width: width, height: 124)
+                let meal = try XCTUnwrap(events.first { $0.id == DemoDiary.photoID })
+                let activity = try XCTUnwrap(events.first { $0.id == DemoDiary.workoutID })
+                XCTAssertEqual(meal.kind, .confirmed)
+                XCTAssertEqual(meal.anchor.x, window.x(day.at(7, 45), width: width), accuracy: 0.001)
+                XCTAssertEqual(activity.kind, .activity(from: window.x(day.at(8), width: width),
+                                                       to: window.x(day.at(9), width: width)))
+                XCTAssertFalse(meal.badge.intersects(activity.badge))
+            }
+        }
+    }
+
     func testBlankIntervalsNeverBorrowASampleFromFarAway() {
         let a = Reading(id: "a", time: day, mmol: 5.2)
         let b = Reading(id: "b", time: day.offset(minutes: 50), mmol: 7.4)

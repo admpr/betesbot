@@ -83,22 +83,13 @@ struct TopBar: View {
                 heading.accessibilityAddTraits(.isHeader)
             }
             Spacer(minLength: 0)
-            Button { model.open(model.isDemo ? .demo : .settings) } label: {
-                HStack(spacing: 5) {
-                    Image(systemName: model.isDemo ? "play.circle.fill" : "lock.fill")
-                        .font(.system(size: 13, weight: .semibold))
-                    Text(model.isDemo ? "Demo" : "Private").font(.rounded(.caption, .bold))
-                        .dynamicTypeSize(...DynamicTypeSize.xxLarge).fixedSize()
-                }
-                .foregroundStyle(model.isDemo ? Paint.tint : Paint.green)
-                .padding(.horizontal, 11)
-                .frame(minHeight: 29)
-                .background(model.isDemo ? Paint.sky : Paint.mint, in: Capsule())
-                .frame(minHeight: 44).contentShape(.rect)
+            if model.isDemo {
+                Button { model.open(.demo) } label: { badge }
+                    .buttonStyle(TouchStyle())
+                    .accessibilityIdentifier("diaryMode")
+            } else {
+                badge
             }
-            .buttonStyle(TouchStyle())
-            .accessibilityLabel(model.mode.name)
-            .accessibilityIdentifier("diaryMode")
             Button { model.open(.settings) } label: {
                 Image(systemName: "slider.horizontal.3")
                     .font(.system(size: 18, weight: .medium))
@@ -113,7 +104,23 @@ struct TopBar: View {
         .padding(.top, 5)
     }
 
-    var heading: some View {
+    private var badge: some View {
+        HStack(spacing: 5) {
+            Image(systemName: model.isDemo ? "play.circle.fill" : "lock.fill")
+                .font(.system(size: 13, weight: .semibold))
+            Text(model.isDemo ? "Demo" : "Private").font(.rounded(.caption, .bold))
+                .dynamicTypeSize(...DynamicTypeSize.xxLarge).fixedSize()
+        }
+        .foregroundStyle(model.isDemo ? Paint.tint : Paint.green)
+        .padding(.horizontal, 11)
+        .frame(minHeight: 29)
+        .background(model.isDemo ? Paint.sky : Paint.mint, in: Capsule())
+        .frame(minHeight: 44).contentShape(.rect)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(model.mode.name)
+    }
+
+    private var heading: some View {
         Text(title).font(.rounded(.largeTitle, .bold)).tracking(-1.1)
             .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             .lineLimit(1).minimumScaleFactor(0.62).foregroundStyle(Paint.ink)
@@ -124,6 +131,7 @@ struct DayStrip: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var anchor: Date?
+    @Namespace private var selection
     private let calendar = Calendar.current
 
     private var days: [Date] {
@@ -147,7 +155,11 @@ struct DayStrip: View {
                             .font(.rounded(.callout, .semibold)).monospacedDigit()
                             .foregroundStyle(selected ? .white : Paint.ink)
                             .frame(width: 35, height: 35)
-                            .background(selected ? Paint.action : .clear, in: Circle())
+                            .background {
+                                if selected {
+                                    Circle().fill(Paint.action).matchedGeometryEffect(id: "date", in: selection)
+                                }
+                            }
                     }
                     .frame(maxWidth: .infinity, minHeight: 56).contentShape(.rect)
                 }

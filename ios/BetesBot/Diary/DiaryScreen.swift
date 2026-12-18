@@ -3,23 +3,9 @@ import SwiftUI
 struct DiaryScreen: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reducedMotion
+    @State private var position = ScrollPosition(idType: String.self)
 
     var body: some View {
-        ScrollViewReader { reader in
-            content
-                .task(id: model.entryToReveal) {
-                    guard let id = model.entryToReveal else { return }
-                    await Task.yield()
-                    guard !Task.isCancelled, model.entryToReveal == id else { return }
-                    withAnimation(reducedMotion ? nil : .easeInOut(duration: 0.26)) {
-                        reader.scrollTo(id, anchor: .center)
-                    }
-                    model.entryToReveal = nil
-                }
-        }
-    }
-
-    private var content: some View {
         let entries = model.diary.entries(on: model.day)
         let samples = model.diary.readings(on: model.day)
         return ScrollView(showsIndicators: false) {
@@ -44,38 +30,43 @@ struct DiaryScreen: View {
                     }
                 }
                 DiaryPrompt()
-                SectionHeading("Timeline") {
-                    Button { model.open(.add) } label: {
-                        Label("Log", systemImage: "plus").labelStyle(.titleAndIcon)
-                            .frame(minWidth: 48, minHeight: 44).padding(.vertical, -8)
-                    }
-                    .buttonStyle(TouchStyle())
-                    .accessibilityLabel("Log an entry")
-                }
-                .padding(.top, 1)
-                .padding(.bottom, -6)
                 if entries.isEmpty {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("No entries for this day").font(.rounded(.headline))
-                        Text("Log a meal or workout to see it alongside your readings.")
-                            .font(.subheadline).foregroundStyle(Paint.dim)
-                        Button("Add an entry") { model.open(.add) }.buttonStyle(ActionStyle(secondary: true)).padding(.top, 8)
-                    }
-                    .surface()
+                    Label("No entries for this day", systemImage: "book.pages")
+                        .font(.rounded(.subheadline, .medium)).foregroundStyle(Paint.dim)
+                        .frame(maxWidth: .infinity).padding(.vertical, 16)
                 } else {
-                    LazyVStack(spacing: 0) {
+                    SectionHeading("Timeline") { EmptyView() }
+                        .padding(.top, 1).padding(.bottom, -6)
+                    // This is a single day's log. Register every row before revealing a new record.
+                    VStack(spacing: 0) {
                         ForEach(entries) { entry in
-                            if entry.id != entries.first?.id { Hairline().padding(.leading, 60) }
-                            EntryRow(entry: entry).id(entry.id)
+                            EntryRow(entry: entry)
+                                .overlay(alignment: .top) {
+                                    if entry.id != entries.first?.id { Hairline().padding(.leading, 60) }
+                                }
+                                .id(entry.id)
                         }
                     }
+                    .scrollTargetLayout()
                     .padding(.horizontal, 16)
                     .padding(.vertical, 2)
                     .background(Paint.paper, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
                 }
             }
             .padding(.horizontal, 20)
-            .padding(.bottom, 106)
+            .padding(.bottom, 16)
+        }
+        .scrollPosition($position)
+        .onChange(of: model.entryToReveal, initial: true) { _, id in
+            guard let id else { return }
+            withAnimation(reducedMotion ? nil : .easeInOut(duration: 0.26)) {
+                if entries.last?.id == id || (entries.count <= 3 && !entries.isEmpty) {
+                    position.scrollTo(edge: .bottom)
+                } else {
+                    position.scrollTo(id: id, anchor: .center)
+                }
+            }
+            model.entryToReveal = nil
         }
         .accessibilityIdentifier("diaryScroll")
     }
@@ -146,12 +137,8 @@ struct GlucoseCard: View {
                 .accessibilityHint("Open all readings for this day")
                 .accessibilityIdentifier("glucoseChart")
             } else {
-                HStack {
-                    Label("Glucose", systemImage: "drop.fill")
-                        .font(.rounded(.headline)).foregroundStyle(Paint.ink)
-                    Spacer()
-                    Text("No readings").font(.footnote).foregroundStyle(Paint.dim)
-                }
+                Label("Glucose", systemImage: "drop.fill").font(.rounded(.headline))
+                    .foregroundStyle(Paint.ink, Paint.blue)
                 Text(emptyMessage).font(.subheadline).foregroundStyle(Paint.dim)
                 if !model.isDemo {
                     Button("Connect data sources") { model.open(.sources) }.buttonStyle(ActionStyle(secondary: true))
@@ -166,6 +153,8 @@ struct GlucoseCard: View {
             Text(reading.mmol.oneDecimal)
                 .font(.system(size: 46, weight: .semibold, design: .rounded)).tracking(-2)
                 .monospacedDigit()
+                .contentTransition(.numericText())
+                .animation(reducedMotion ? nil : .snappy(duration: 0.24), value: reading.id)
             Text("mmol/L").font(.rounded(.subheadline, .medium)).foregroundStyle(Paint.dim)
         }
         .fixedSize()
@@ -202,9 +191,9 @@ struct GlucoseCard: View {
 
     private var emptyMessage: String {
         guard let last = model.diary.glucose.latest else {
-            return "Your history will appear here after you add a reading or import a LibreView file."
+            return "Import your LibreView history or use + to add a reading."
         }
-        return "There’s no history for this day. The last reading was on \(last.time.shortDay) at \(last.time.clock)."
+        return "No readings this day. Latest on \(last.time.shortDay) at \(last.time.clock)."
     }
 }
 
@@ -237,9 +226,9 @@ struct DiaryPrompt: View {
         switch morning.outcome {
         case .workoutFirst, .breakfastFirst:
             if let a = model.diary.comparison.first, let b = model.diary.comparison.second, abs(a - b) < 0.001 {
-                return "With this breakfast, the two medians match."
+                return "Both medians are \(a.change) mmol/L."
             }
-            return "Two hours after breakfast: \(morning.change?.change ?? "—") mmol/L."
+            return "\(morning.change?.change ?? "—") mmol/L in two hours."
         case .timeUnknown: return "Breakfast saved. I left it out of the comparison."
         case .missingReadings: return "Waiting for more glucose readings."
         case .differentPortion: return "This portion is different from your usual one."

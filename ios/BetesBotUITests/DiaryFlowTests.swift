@@ -192,6 +192,7 @@ final class DiaryFlowTests: XCTestCase {
     func testLoggingWorkoutGlucoseAndEditingVisitQuestions() {
         start()
         tap("addEntry")
+        capture("AddEntry")
         tap("addWorkout")
         fill("workoutName", "Cycling")
         fill("duration", "35")
@@ -210,6 +211,34 @@ final class DiaryFlowTests: XCTestCase {
         let questions = app.descendants(matching: .any).matching(identifier: "visitQuestions").firstMatch
         XCTAssertTrue(questions.waitForExistence(timeout: 4))
         XCTAssertTrue((questions.value as? String)?.contains("Ask about breakfast") == true)
+    }
+
+    func testTwoJarsAreOneMealAndDifferentFromTheSavedPortion() {
+        start(["-staged"])
+        tap("demoPrompt")
+        tap("photoPortion.2")
+        XCTAssertTrue(app.buttons["photoPortion.2"].label.contains("96 g carbs"))
+        tap("confirmPhoto")
+        let meal = app.buttons["entry.seventh-breakfast"]
+        XCTAssertTrue(meal.waitForExistence(timeout: 4))
+        XCTAssertTrue(meal.label.contains("96 g carbs"))
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "identifier == 'entry.seventh-breakfast'")).count, 1)
+        XCTAssertFalse(app.buttons["confirmMatch"].exists)
+    }
+
+    func testUnrecognizedMealRemainsUnconfirmedWithoutImportMatch() {
+        start(["-staged"])
+        tap("demoPrompt")
+        tap("photoRecipe")
+        tap("Other food")
+        fill("photoName", "Homemade bowl")
+        tap("confirmPhoto")
+        check("Is this the same meal?")
+        tap("keepSeparate")
+        let meal = app.buttons["entry.seventh-breakfast"]
+        XCTAssertTrue(meal.waitForExistence(timeout: 4))
+        XCTAssertTrue(meal.label.contains("Carbs unconfirmed"))
+        XCTAssertFalse(app.buttons["breakfastCheck"].exists)
     }
 
     func testPhotoToVisitNote() {
@@ -249,7 +278,7 @@ final class DiaryFlowTests: XCTestCase {
         start()
         tap("tab.Assistant")
         capture("Assistant")
-        tap("ask.2")
+        tap("ask.exception")
         check("still counted")
         capture("Exception")
         tap("answerAction")
@@ -304,6 +333,7 @@ final class DiaryFlowTests: XCTestCase {
 
     func testReclassifyOneMealWithoutChangingTheTrace() {
         start()
+        capture("Diary")
         tap("breakfastCheck")
         capture("Timing")
         XCTAssertFalse(app.buttons["confirmTime"].isEnabled)
@@ -311,22 +341,44 @@ final class DiaryFlowTests: XCTestCase {
         capture("Before")
         tap("confirmTime")
         check("The difference disappeared")
-        check("both groups")
+        let title = app.staticTexts["resultTitle"]
+        XCTAssertTrue((title.value as? String)?.contains("both groups") == true)
+        let trace = app.descendants(matching: .any)["confirmedTrace"]
+        XCTAssertTrue(trace.label.contains("07:45"))
+        XCTAssertTrue(trace.label.contains("09:45"))
         capture("Equal")
         tap("changeAnswer")
         tap("afterTraining")
         tap("confirmTime")
         check("The comparison changed")
-        check("with a workout first")
+        XCTAssertTrue((title.value as? String)?.contains("with a workout first") == true)
+        XCTAssertTrue(trace.label.contains("09:20"))
+        XCTAssertTrue(trace.label.contains("11:20"))
         capture("After")
         tap("changeAnswer")
         tap("unknownTime")
         tap("confirmTime")
         check("morning excluded")
+        XCTAssertFalse(trace.exists)
         capture("Unknown")
         tap("Close")
         XCTAssertTrue(app.buttons["entry.seventh-breakfast"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["breakfastCheck"].exists)
+    }
+
+    func testConfirmedMealAndWorkoutRemainVisibleOnTheSameTrace() {
+        start()
+        tap("breakfastCheck")
+        tap("beforeTraining")
+        tap("confirmTime")
+        check("The difference disappeared")
+        tap("Close")
+        let breakfast = app.buttons["entry.seventh-breakfast"]
+        XCTAssertTrue(breakfast.waitForExistence(timeout: 4))
+        XCTAssertTrue(breakfast.label.contains("07:45"))
+        capture("ConfirmedDay")
+        tap("openChart")
+        capture("ConfirmedHistory")
     }
 
     func testChartAndDatePicker() {

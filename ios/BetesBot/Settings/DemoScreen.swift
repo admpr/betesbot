@@ -77,7 +77,6 @@ struct DemoScreen: View {
                     Button("Sync an eighth morning") {
                         if model.change("An earlier breakfast arrived in a late sync.", { DemoDiary.addEarlierMorning(to: &$0) }) {
                             model.show(.insights)
-                            model.toast("One more morning reviewed")
                         }
                     }.buttonStyle(ActionStyle(secondary: true)).accessibilityIdentifier("syncEighth")
                 }

@@ -67,6 +67,15 @@ struct Comparison: Codable, Equatable {
         return abs(first - second) < 0.001
     }
 
+    /// An actual counterexample in the group with the smaller median.
+    var exception: Morning? {
+        guard let first, let second, !mediansMatch else { return nil }
+        let lower: Morning.Outcome = first < second ? .breakfastFirst : .workoutFirst
+        let larger = max(first, second)
+        return included.filter { $0.outcome == lower && ($0.change ?? -.infinity) > larger }
+            .max { ($0.change ?? 0) < ($1.change ?? 0) }
+    }
+
     func values(for order: Morning.Outcome) -> [Double] {
         mornings.filter { $0.outcome == order }.compactMap(\.change)
     }

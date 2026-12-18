@@ -116,9 +116,7 @@ struct TimingScreen: View {
             if let time {
                 Footnote(windowDescription(time, start, finish), icon: "clock")
             } else if choice == .unknown {
-                Footnote("I’ll keep the meal, leave it out of this comparison and stop asking about it.", icon: "checkmark.circle")
-            } else {
-                Footnote("I’ll use the time you ate to compare two hours of readings. The original save time stays in your diary.", icon: "clock")
+                Footnote("I’ll keep the meal, skip this morning and stop asking.", icon: "checkmark.circle")
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -191,7 +189,7 @@ struct TimingScreen: View {
         guard model.diary.readings(on: date).window(at: date) != nil else {
             return "I’ll save the time and wait for enough readings to compare this morning."
         }
-        return "I’ll compare the readings near \(date.clock) and \(date.offset(minutes: 120).clock). The original save time stays in your diary."
+        return "Comparing \(date.clock) and \(date.offset(minutes: 120).clock). The save time stays on file."
     }
 
     private func confirm(_ time: Date?) {
@@ -219,23 +217,19 @@ struct TimingScreen: View {
         else if previous?.first == report.first && previous?.second == report.second { title = "The medians stayed the same." }
         else { title = "The comparison changed." }
         return SheetBody {
-            VStack(alignment: .leading, spacing: 9) {
-                Text(title).font(.rounded(.title, .bold)).tracking(-0.7).accessibilityIdentifier("resultTitle")
-                Text(report.summary).font(.body).foregroundStyle(Paint.dim)
-            }.padding(.horizontal, 2)
-            ComparisonCard(report: report, previous: previous, highlight: id)
+            Text(title).font(.rounded(.title, .bold)).tracking(-0.7).padding(.horizontal, 2)
+                .accessibilityValue(report.summary).accessibilityIdentifier("resultTitle")
             if let first = morning.start, let last = morning.end {
-                VStack(alignment: .leading, spacing: 14) {
-                    Text("\(morning.time.shortDay) · \(morning.outcome.rawValue)").font(.rounded(.subheadline, .bold))
-                    ReadingPair(start: first, finish: last)
-                }.surface()
+                MorningTrace(morning: morning, start: first, finish: last,
+                             samples: model.diary.readings(on: morning.time))
             } else {
                 Footnote(morning.outcome == .timeUnknown ? "I won’t ask again about this breakfast." :
                     "Excluded because of \(morning.outcome.rawValue.lowercased()).", icon: "minus.circle")
             }
+            ComparisonCard(report: report, previous: previous, highlight: id)
             if model.diary.includeComparison {
                 Button { model.open(.notes) } label: {
-                    Label("Review updated visit note", systemImage: "note.text")
+                    Label("Review visit note", systemImage: "note.text")
                 }.buttonStyle(ActionStyle()).accessibilityIdentifier("updatedNote")
             } else {
                 Button("See all mornings") { model.open(.investigation) }.buttonStyle(ActionStyle())
@@ -244,8 +238,11 @@ struct TimingScreen: View {
                 revision = model.diary.timingRequest(for: id, correction: true)
                 choice = nil
                 withAnimation(reducedMotion ? nil : .easeInOut(duration: 0.2)) { committed = false }
-            }.buttonStyle(ActionStyle(secondary: true)).accessibilityIdentifier("changeAnswer")
-            Footnote("This compares recorded mornings. It can’t establish what caused a change.")
+            }
+            .font(.rounded(.subheadline, .bold)).foregroundStyle(Paint.tint)
+            .frame(maxWidth: .infinity, minHeight: 44).contentShape(.rect)
+            .padding(.vertical, -12).accessibilityIdentifier("changeAnswer")
+            Footnote("A comparison can’t establish cause and effect.")
         }
     }
 }

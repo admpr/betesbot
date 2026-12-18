@@ -30,32 +30,6 @@ private extension BreakfastReview.Decision {
     }
 }
 
-struct LatestReview: View {
-    @Environment(AppModel.self) private var model
-    let event: BreakfastReview
-
-    var body: some View {
-        Button { model.open(.reviews) } label: {
-            HStack(alignment: .top, spacing: 12) {
-                TileIcon(symbol: event.decision.symbol, color: event.decision.tint,
-                         background: event.decision.fill, size: 37)
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(event.decision.title).font(.rounded(.subheadline, .bold))
-                    Text(event.trigger).font(.subheadline).foregroundStyle(Paint.dim)
-                    Text("Review history").font(.rounded(.footnote, .semibold)).foregroundStyle(Paint.tint)
-                        .padding(.top, 2)
-                }.fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 0)
-                Forward().padding(.top, 10)
-            }
-            .multilineTextAlignment(.leading)
-            .surface(radius: 22, padding: 15)
-        }
-        .buttonStyle(TouchStyle())
-        .accessibilityIdentifier("reviewHistory")
-    }
-}
-
 struct ReviewHistoryScreen: View {
     @Environment(AppModel.self) private var model
 

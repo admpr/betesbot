@@ -2,6 +2,22 @@ import XCTest
 @testable import BetesBot
 
 final class DiaryAnswerTests: XCTestCase {
+    func testSuggestionListFollowsAvailableEvidenceAndTheStateOfTheQuestion() throws {
+        XCTAssertTrue(Diary().suggestions().isEmpty)
+        var diary = DemoDiary.make()
+        XCTAssertEqual(Array(diary.suggestions().prefix(3)), [.yesterday, .exception, .visit])
+        XCTAssertFalse(diary.suggestions().contains(.compare))
+        diary.setMealTime(DemoDiary.photoID, to: try XCTUnwrap(diary.demoDay).at(7, 45))
+        XCTAssertEqual(Array(diary.suggestions().prefix(3)), [.yesterday, .evidence, .visit])
+        XCTAssertFalse(diary.suggestions().contains(.exception))
+        let snapshot = diary.comparison
+        diary.watch?.setStatus(.paused, report: snapshot)
+        XCTAssertTrue(diary.suggestions().contains(.compare))
+        for prompt in diary.suggestions() + [.exception] {
+            XCTAssertNotEqual(DiaryLanguage.classifyLocally(prompt.question), .unsupported)
+        }
+    }
+
     func testChatCorrectionIsOnlyAProposalForTheOriginalQuestion() throws {
         var diary = DemoDiary.make()
         let unchanged = diary

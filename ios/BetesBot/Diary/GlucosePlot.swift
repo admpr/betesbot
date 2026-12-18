@@ -108,22 +108,6 @@ struct GlucosePlot: View {
     var selected: TraceSelection?
     var onInspect: ((TraceSelection) -> Void)?
 
-    private var markers: [Entry] {
-        var dates: [Date] = []
-        return entries.sorted { $0.time < $1.time }.filter { entry in
-            switch entry.details {
-            case .workout, .injection: break
-            case .meal(let meal): if meal.timing == .unknown { return false }
-            default: return false
-            }
-            guard (window.start...window.end).contains(entry.time), !dates.contains(where: {
-                abs($0.timeIntervalSince(entry.time)) < window.duration * 0.13
-            }) else { return false }
-            dates.append(entry.time)
-            return true
-        }
-    }
-
     var body: some View {
         GeometryReader { proxy in
             let width = max(1, proxy.size.width - 30)
@@ -158,7 +142,7 @@ struct GlucosePlot: View {
                             dot(in: &context, at: first, radius: 2.8)
                             continue
                         }
-                        let line = curve(points)
+                        let line = Path.glucoseCurve(points)
                         var area = line
                         area.addLine(to: CGPoint(x: last.x, y: height))
                         area.addLine(to: CGPoint(x: first.x, y: height))
@@ -199,13 +183,9 @@ struct GlucosePlot: View {
                 .frame(width: width + 20, height: height)
                 .offset(x: -10)
                 if selected == nil && focus == nil {
-                    ForEach(markers) { entry in
-                        if let point = window.nearest(to: entry.time),
-                           abs(point.time.timeIntervalSince(entry.time)) <= 1200 {
-                            EventPin(entry: entry, y: y(point.mmol), height: height)
-                                .position(x: min(width - 9, max(9, x(entry.time))), y: height / 2)
-                        }
-                    }
+                    TraceEventLayer(events: window.events(entries, width: width, height: height), height: height)
+                        .frame(width: width, height: height)
+                        .allowsHitTesting(false)
                 }
                 ForEach(0...4, id: \.self) { index in
                     let time = window.start.addingTimeInterval(window.duration * Double(index) / 4)
@@ -232,27 +212,6 @@ struct GlucosePlot: View {
         .accessibilityLabel("Glucose history")
         .accessibilityValue(selected?.label ?? "\(window.samples.count) readings, \(window.start.clock) to \(window.end.clock), \(window.gaps.count) gaps")
         .modifier(AdjustableTrace(window: window, selected: selected, inspect: onInspect))
-    }
-
-    /// Interpolating cubic with a slope cap. A peak stays at the recorded value.
-    private func curve(_ points: [CGPoint]) -> Path {
-        var path = Path()
-        guard let first = points.first else { return path }
-        path.move(to: first)
-        func slope(_ i: Int) -> CGFloat {
-            guard i > 0, i < points.count - 1 else { return 0 }
-            let p = points[i - 1], q = points[i], r = points[i + 1]
-            let a = (q.y - p.y) / max(0.01, q.x - p.x)
-            let b = (r.y - q.y) / max(0.01, r.x - q.x)
-            return a * b <= 0 ? 0 : (2 * a * b) / (a + b)
-        }
-        for i in 1..<points.count {
-            let a = points[i - 1], b = points[i]
-            let distance = (b.x - a.x) / 3
-            path.addCurve(to: b, control1: CGPoint(x: a.x + distance, y: a.y + distance * slope(i - 1)),
-                          control2: CGPoint(x: b.x - distance, y: b.y - distance * slope(i)))
-        }
-        return path
     }
 
     private func cursor(in context: inout GraphicsContext, point: CGPoint) {
@@ -291,26 +250,25 @@ private struct AdjustableTrace: ViewModifier {
     }
 }
 
-private struct EventPin: View {
-    let entry: Entry
-    let y: CGFloat
-    let height: CGFloat
-
-    var body: some View {
-        let above = y > 45
-        let offset: CGFloat = above ? -31 : 31
-        ZStack {
-            Rectangle().fill(entry.details.color.opacity(0.48)).frame(width: 1.4, height: 23)
-                .offset(y: offset / 2)
-            Circle().fill(entry.details.color).frame(width: 8, height: 8)
-                .overlay(Circle().stroke(.white, lineWidth: 1.5))
-            Image(systemName: entry.meal?.timing == .recorded ? "clock.badge.questionmark" : entry.details.symbol)
-                .font(.system(size: 12, weight: .bold)).foregroundStyle(entry.details.color)
-                .frame(width: 27, height: 27).background(entry.details.fill, in: Circle())
-                .overlay(Circle().stroke(Paint.paper, lineWidth: 1.5))
-                .offset(y: offset)
+extension Path {
+    /// Interpolating cubic with a slope cap. A peak stays at the recorded value.
+    static func glucoseCurve(_ points: [CGPoint]) -> Path {
+        var path = Path()
+        guard let first = points.first else { return path }
+        path.move(to: first)
+        func slope(_ i: Int) -> CGFloat {
+            guard i > 0, i < points.count - 1 else { return 0 }
+            let p = points[i - 1], q = points[i], r = points[i + 1]
+            let a = (q.y - p.y) / max(0.01, q.x - p.x)
+            let b = (r.y - q.y) / max(0.01, r.x - q.x)
+            return a * b <= 0 ? 0 : (2 * a * b) / (a + b)
         }
-        .offset(y: y - height / 2)
-        .allowsHitTesting(false)
+        for i in 1..<points.count {
+            let a = points[i - 1], b = points[i]
+            let distance = (b.x - a.x) / 3
+            path.addCurve(to: b, control1: CGPoint(x: a.x + distance, y: a.y + distance * slope(i - 1)),
+                          control2: CGPoint(x: b.x - distance, y: b.y - distance * slope(i)))
+        }
+        return path
     }
 }
