@@ -36,18 +36,13 @@ struct SourcesScreen: View {
                 Footnote("You’ll review the dates and record count before saving. No records have been added.")
                 Button("Cancel import") { unclearDates = nil }.buttonStyle(ActionStyle(secondary: true))
             } else {
-                VStack(alignment: .leading, spacing: 9) {
-                    Text("Bring your records together").font(.rounded(.title, .bold)).tracking(-0.65)
-                    Text("You’ll review each import before it’s saved. Your original records won’t change.")
-                        .foregroundStyle(Paint.dim)
-                }
                 if let error {
                     Footnote(error, icon: "exclamationmark.triangle").surface(Paint.apricot, radius: 16, padding: 14)
                 }
                 if busy { ProgressView("Reading records…").frame(maxWidth: .infinity).padding(.vertical, 8) }
                 VStack(alignment: .leading, spacing: 14) {
                     Label("LibreView", systemImage: "drop.fill").font(.rounded(.title3, .bold))
-                    Text("Choose a glucose CSV from LibreView. Times use this iPhone’s time zone (\(TimeZone.current.identifier)). This isn’t a live connection.")
+                    Text("Glucose history from a file. Times use \(TimeZone.current.identifier).")
                         .font(.subheadline).foregroundStyle(Paint.dim)
                     if let last = model.diary.sensor.last {
                         Text("History through \(last.time.longDay), \(last.time.clock)")
@@ -58,7 +53,7 @@ struct SourcesScreen: View {
                 }.surface().disabled(busy)
                 VStack(alignment: .leading, spacing: 14) {
                     Label("Apple Health", systemImage: "heart.fill").font(.rounded(.title3, .bold))
-                    Text("Read workout times and dietary carbohydrates. Some sources send daily totals instead of individual foods.")
+                    Text("Workouts and carbohydrates. Daily totals stay separate from meals.")
                         .font(.subheadline).foregroundStyle(Paint.dim)
                     Picker("Import period", selection: $days) {
                         ForEach([7, 30, 90], id: \.self) { Text("\($0) days").tag($0) }
@@ -70,7 +65,7 @@ struct SourcesScreen: View {
                         Footnote("Apple Health isn’t available on this device.")
                     }
                 }.surface().disabled(busy)
-                Footnote("The diary reads data only. It won’t edit LibreLink, change its alarms or write to Apple Health. Old records never trigger log checks.", icon: "lock")
+                Footnote("Review each import before saving. Your originals and Libre alarms stay unchanged.", icon: "lock")
             }
         }
         .sheetTitle(preview == nil ? "Data sources" : "Review import")
@@ -95,6 +90,8 @@ struct SourcesScreen: View {
                 }
                 if !fresh.sensor.isEmpty {
                     LabeledContent("Glucose readings", value: "\(fresh.sensor.count)")
+                    Text("Historical readings only · \(TimeZone.current.identifier)")
+                        .font(.footnote).foregroundStyle(Paint.dim)
                     if let first = fresh.sensor.first, let last = fresh.sensor.last {
                         Text("\(first.time.formatted(date: .abbreviated, time: .shortened)) – \(last.time.formatted(date: .abbreviated, time: .shortened))")
                             .font(.subheadline).foregroundStyle(Paint.dim)

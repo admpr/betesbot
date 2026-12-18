@@ -408,12 +408,15 @@ final class DiaryFlowTests: XCTestCase {
         tap("settings")
         capture("Settings")
         tap("switchDiary")
-        check("No entries for this day")
+        check("Start your diary")
         XCTAssertFalse(app.buttons["entry.seventh-breakfast"].exists)
         capture("Private")
+        tap("firstImport")
+        XCTAssertTrue(app.buttons["importCSV"].waitForExistence(timeout: 4))
+        tap("Close")
         tap("settings")
         tap("sources")
-        check("Bring your records together")
+        check("Data sources")
         capture("Sources")
     }
 
