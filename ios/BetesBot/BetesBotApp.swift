@@ -27,6 +27,7 @@ struct BetesBotApp: App {
 
 struct AppRoot: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var type
     @Environment(\.scenePhase) private var phase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -92,6 +93,8 @@ struct AppRoot: View {
                     .navigationDestination(for: Page.self) { PageView(page: $0) }
             }
             .presentationDragIndicator(.visible)
+            .presentationDetents(page == .add && model.path.isEmpty && type < .xxxLarge
+                                 ? [.height(510), .large] : [.large])
             .presentationBackground(Paint.canvas)
             .modifier(PrivacyCover())
             .modifier(ErrorNotice(active: true))

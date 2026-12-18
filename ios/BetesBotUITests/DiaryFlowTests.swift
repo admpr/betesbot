@@ -192,6 +192,7 @@ final class DiaryFlowTests: XCTestCase {
     func testLoggingWorkoutGlucoseAndEditingVisitQuestions() {
         start()
         tap("addEntry")
+        capture("AddEntry")
         tap("addWorkout")
         fill("workoutName", "Cycling")
         fill("duration", "35")

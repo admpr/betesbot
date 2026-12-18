@@ -7,7 +7,7 @@ struct InsightsScreen: View {
     var body: some View {
         let report = model.diary.comparison
         ScrollView(showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 15) {
                 TopBar(title: "Insights")
                 if let watch = model.diary.watch {
                     VStack(alignment: .leading, spacing: 9) {
@@ -39,6 +39,10 @@ struct InsightsScreen: View {
                         PromptCard(eyebrow: "Breakfast · \(pending.time.shortDay)", title: "When did you start eating?") {
                             model.openTiming(pending.id)
                         }
+                    } else if let latest = watch.reviews?.first, watch.status == .active {
+                        Label(latest.trigger, systemImage: "clock.arrow.circlepath")
+                            .font(.rounded(.subheadline, .medium)).foregroundStyle(Paint.dim)
+                            .padding(.horizontal, 4)
                     }
                     if model.diary.shouldOfferBreakfastReminder() {
                         let count = model.diary.missingBreakfastTimes()
@@ -57,26 +61,41 @@ struct InsightsScreen: View {
                         Button("Choose a breakfast") { model.open(.watch) }.buttonStyle(ActionStyle())
                     }.surface()
                 }
-                VStack(spacing: 0) {
-                    if let latest = model.diary.watch?.reviews?.first {
-                        RowLink(icon: "clock.arrow.circlepath", title: "Review history", detail: latest.trigger) {
-                            model.open(.reviews)
-                        }.accessibilityIdentifier("reviewHistory")
-                        Hairline()
+                let actions = stacked ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
+                actions {
+                    if model.diary.watch?.reviews?.isEmpty == false {
+                        shortcut("History", symbol: "clock.arrow.circlepath", color: Paint.tint, fill: Paint.sky,
+                                 id: "reviewHistory", page: .reviews)
                     }
-                    RowLink(icon: "note.text", title: "Visit note",
-                            color: Paint.violet, fill: Paint.lilac) { model.open(.notes) }
-                        .accessibilityIdentifier("visitNote")
+                    shortcut("Visit note", symbol: "note.text", color: Paint.violet, fill: Paint.lilac,
+                             id: "visitNote", page: .notes)
                     if model.isDemo {
-                        Hairline()
-                        RowLink(icon: "arrow.up.and.down.text.horizontal", title: "Range review",
-                                color: Paint.green, fill: Paint.mint) { model.open(.range) }
-                            .accessibilityIdentifier("rangeReview")
+                        shortcut("Range", symbol: "arrow.up.and.down.text.horizontal", color: Paint.green, fill: Paint.mint,
+                                 id: "rangeReview", page: .range)
                     }
-                }.surface(padding: 15)
+                }
             }
             .padding(.horizontal, 20).padding(.bottom, 112)
         }
+    }
+
+    private var stacked: Bool {
+        type >= .xxLarge || (!model.isDemo && model.diary.watch?.reviews?.isEmpty != false)
+    }
+
+    private func shortcut(_ label: String, symbol: String, color: Color, fill: Color, id: String, page: Page) -> some View {
+        let content = stacked ? AnyLayout(HStackLayout(spacing: 12)) : AnyLayout(VStackLayout(spacing: 7))
+        return Button { model.open(page) } label: {
+            content {
+                TileIcon(symbol: symbol, color: color, background: fill, size: 37)
+                Text(label).font(.rounded(stacked ? .body : .footnote, .bold)).foregroundStyle(Paint.ink)
+                if stacked { Spacer(); Forward() }
+            }
+            .padding(.vertical, 11).padding(.horizontal, stacked ? 15 : 5)
+            .frame(maxWidth: .infinity)
+            .background(Paint.paper, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .contentShape(.rect)
+        }.buttonStyle(TouchStyle()).accessibilityIdentifier(id)
     }
 }
 
