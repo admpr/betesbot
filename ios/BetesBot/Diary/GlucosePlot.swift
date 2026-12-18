@@ -108,22 +108,6 @@ struct GlucosePlot: View {
     var selected: TraceSelection?
     var onInspect: ((TraceSelection) -> Void)?
 
-    private var markers: [Entry] {
-        var dates: [Date] = []
-        return entries.sorted { $0.time < $1.time }.filter { entry in
-            switch entry.details {
-            case .workout, .injection: break
-            case .meal(let meal): if meal.timing == .unknown { return false }
-            default: return false
-            }
-            guard (window.start...window.end).contains(entry.time), !dates.contains(where: {
-                abs($0.timeIntervalSince(entry.time)) < window.duration * 0.13
-            }) else { return false }
-            dates.append(entry.time)
-            return true
-        }
-    }
-
     var body: some View {
         GeometryReader { proxy in
             let width = max(1, proxy.size.width - 30)
@@ -199,13 +183,9 @@ struct GlucosePlot: View {
                 .frame(width: width + 20, height: height)
                 .offset(x: -10)
                 if selected == nil && focus == nil {
-                    ForEach(markers) { entry in
-                        if let point = window.nearest(to: entry.time),
-                           abs(point.time.timeIntervalSince(entry.time)) <= 1200 {
-                            EventPin(entry: entry, y: y(point.mmol), height: height)
-                                .position(x: min(width - 9, max(9, x(entry.time))), y: height / 2)
-                        }
-                    }
+                    TraceEventLayer(events: window.events(entries, width: width, height: height), height: height)
+                        .frame(width: width, height: height)
+                        .allowsHitTesting(false)
                 }
                 ForEach(0...4, id: \.self) { index in
                     let time = window.start.addingTimeInterval(window.duration * Double(index) / 4)
@@ -288,29 +268,5 @@ private struct AdjustableTrace: ViewModifier {
                 if let point { inspect(window.selection(near: point.time)) }
             }
         } else { content }
-    }
-}
-
-private struct EventPin: View {
-    let entry: Entry
-    let y: CGFloat
-    let height: CGFloat
-
-    var body: some View {
-        let above = y > 45
-        let offset: CGFloat = above ? -31 : 31
-        ZStack {
-            Rectangle().fill(entry.details.color.opacity(0.48)).frame(width: 1.4, height: 23)
-                .offset(y: offset / 2)
-            Circle().fill(entry.details.color).frame(width: 8, height: 8)
-                .overlay(Circle().stroke(.white, lineWidth: 1.5))
-            Image(systemName: entry.meal?.timing == .recorded ? "clock.badge.questionmark" : entry.details.symbol)
-                .font(.system(size: 12, weight: .bold)).foregroundStyle(entry.details.color)
-                .frame(width: 27, height: 27).background(entry.details.fill, in: Circle())
-                .overlay(Circle().stroke(Paint.paper, lineWidth: 1.5))
-                .offset(y: offset)
-        }
-        .offset(y: y - height / 2)
-        .allowsHitTesting(false)
     }
 }

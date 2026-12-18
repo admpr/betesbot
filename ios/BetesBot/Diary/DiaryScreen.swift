@@ -44,25 +44,13 @@ struct DiaryScreen: View {
                     }
                 }
                 DiaryPrompt()
-                SectionHeading("Timeline") {
-                    Button { model.open(.add) } label: {
-                        Label("Log", systemImage: "plus").labelStyle(.titleAndIcon)
-                            .frame(minWidth: 48, minHeight: 44).padding(.vertical, -8)
-                    }
-                    .buttonStyle(TouchStyle())
-                    .accessibilityLabel("Log an entry")
-                }
-                .padding(.top, 1)
-                .padding(.bottom, -6)
                 if entries.isEmpty {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("No entries for this day").font(.rounded(.headline))
-                        Text("Log a meal or workout to see it alongside your readings.")
-                            .font(.subheadline).foregroundStyle(Paint.dim)
-                        Button("Add an entry") { model.open(.add) }.buttonStyle(ActionStyle(secondary: true)).padding(.top, 8)
-                    }
-                    .surface()
+                    Label("No entries for this day", systemImage: "book.pages")
+                        .font(.rounded(.subheadline, .medium)).foregroundStyle(Paint.dim)
+                        .frame(maxWidth: .infinity).padding(.vertical, 16)
                 } else {
+                    SectionHeading("Timeline") { EmptyView() }
+                        .padding(.top, 1).padding(.bottom, -6)
                     LazyVStack(spacing: 0) {
                         ForEach(entries) { entry in
                             if entry.id != entries.first?.id { Hairline().padding(.leading, 60) }
@@ -146,12 +134,8 @@ struct GlucoseCard: View {
                 .accessibilityHint("Open all readings for this day")
                 .accessibilityIdentifier("glucoseChart")
             } else {
-                HStack {
-                    Label("Glucose", systemImage: "drop.fill")
-                        .font(.rounded(.headline)).foregroundStyle(Paint.ink)
-                    Spacer()
-                    Text("No readings").font(.footnote).foregroundStyle(Paint.dim)
-                }
+                Label("Glucose", systemImage: "drop.fill").font(.rounded(.headline))
+                    .foregroundStyle(Paint.ink, Paint.blue)
                 Text(emptyMessage).font(.subheadline).foregroundStyle(Paint.dim)
                 if !model.isDemo {
                     Button("Connect data sources") { model.open(.sources) }.buttonStyle(ActionStyle(secondary: true))
@@ -166,6 +150,8 @@ struct GlucoseCard: View {
             Text(reading.mmol.oneDecimal)
                 .font(.system(size: 46, weight: .semibold, design: .rounded)).tracking(-2)
                 .monospacedDigit()
+                .contentTransition(.numericText())
+                .animation(reducedMotion ? nil : .snappy(duration: 0.24), value: reading.id)
             Text("mmol/L").font(.rounded(.subheadline, .medium)).foregroundStyle(Paint.dim)
         }
         .fixedSize()
@@ -202,9 +188,9 @@ struct GlucoseCard: View {
 
     private var emptyMessage: String {
         guard let last = model.diary.glucose.latest else {
-            return "Your history will appear here after you add a reading or import a LibreView file."
+            return "Import your LibreView history or use + to add a reading."
         }
-        return "There’s no history for this day. The last reading was on \(last.time.shortDay) at \(last.time.clock)."
+        return "No readings this day. Latest on \(last.time.shortDay) at \(last.time.clock)."
     }
 }
 
@@ -237,9 +223,9 @@ struct DiaryPrompt: View {
         switch morning.outcome {
         case .workoutFirst, .breakfastFirst:
             if let a = model.diary.comparison.first, let b = model.diary.comparison.second, abs(a - b) < 0.001 {
-                return "With this breakfast, the two medians match."
+                return "Both medians are \(a.change) mmol/L."
             }
-            return "Two hours after breakfast: \(morning.change?.change ?? "—") mmol/L."
+            return "\(morning.change?.change ?? "—") mmol/L in two hours."
         case .timeUnknown: return "Breakfast saved. I left it out of the comparison."
         case .missingReadings: return "Waiting for more glucose readings."
         case .differentPortion: return "This portion is different from your usual one."

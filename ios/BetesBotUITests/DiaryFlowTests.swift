@@ -304,6 +304,7 @@ final class DiaryFlowTests: XCTestCase {
 
     func testReclassifyOneMealWithoutChangingTheTrace() {
         start()
+        capture("Diary")
         tap("breakfastCheck")
         capture("Timing")
         XCTAssertFalse(app.buttons["confirmTime"].isEnabled)
@@ -327,6 +328,21 @@ final class DiaryFlowTests: XCTestCase {
         tap("Close")
         XCTAssertTrue(app.buttons["entry.seventh-breakfast"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["breakfastCheck"].exists)
+    }
+
+    func testConfirmedMealAndWorkoutRemainVisibleOnTheSameTrace() {
+        start()
+        tap("breakfastCheck")
+        tap("beforeTraining")
+        tap("confirmTime")
+        check("The difference disappeared")
+        tap("Close")
+        let breakfast = app.buttons["entry.seventh-breakfast"]
+        XCTAssertTrue(breakfast.waitForExistence(timeout: 4))
+        XCTAssertTrue(breakfast.label.contains("07:45"))
+        capture("ConfirmedDay")
+        tap("openChart")
+        capture("ConfirmedHistory")
     }
 
     func testChartAndDatePicker() {
