@@ -427,6 +427,36 @@ final class DiaryFlowTests: XCTestCase {
         capture("Sources")
     }
 
+    func testReadOnlyHealthSyncCanBeStoppedWithoutLosingEntries() {
+        start()
+        tap("settings")
+        tap("switchDiary")
+        tap("firstImport")
+        capture("HealthSources")
+        tap("healthOptions")
+        tap("readHealth")
+        XCTAssertTrue(app.buttons["connectHealth"].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.buttons["saveImport"].exists)
+        capture("HealthPreview")
+        tap("connectHealth")
+        XCTAssertTrue(app.buttons["entry.sample-lift"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["entry.sample-meal"].exists)
+        tap("settings")
+        tap("sources")
+        tap("healthOptions")
+        check("Last checked")
+        capture("HealthStatus")
+        tap("refreshHealth")
+        tap("stopHealth")
+        tap("Stop and keep entries")
+        XCTAssertTrue(app.buttons["healthOptions"].waitForExistence(timeout: 4))
+        XCTAssertFalse(app.buttons["healthOptions"].label.contains("Sync on open"))
+        app.navigationBars["Data sources"].buttons.firstMatch.tap()
+        tap("Close")
+        XCTAssertTrue(app.buttons["entry.sample-lift"].waitForExistence(timeout: 4))
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'entry.sample-'")).count, 2)
+    }
+
     private func startFollower(_ args: [String] = []) {
         start(args)
         tap("settings")

@@ -41,6 +41,12 @@ struct AppRoot: View {
         return ObservationKey(session: key, refresh: model.libre.refreshID)
     }
 
+    private var observedHealth: ObservationKey? {
+        guard phase == .active, !model.isDemo, !model.loadFailed,
+              let link = model.diary.healthLink else { return nil }
+        return ObservationKey(session: link.id, refresh: model.health.refreshID)
+    }
+
     var body: some View {
         @Bindable var model = model
         Group {
@@ -88,10 +94,16 @@ struct AppRoot: View {
             }
         }
         .onChange(of: phase) { _, value in
-            if value != .active { model.libre.pause() }
+            if value != .active {
+                model.libre.pause()
+                model.health.pause()
+            }
         }
         .task(id: observed) { [observed] in
             if let observed { await model.libre.follow(key: observed.session, in: model) }
+        }
+        .task(id: observedHealth) { [observedHealth] in
+            if let observedHealth { await model.health.refresh(linkID: observedHealth.session, in: model) }
         }
         .modifier(PrivacyCover())
         .modifier(ErrorNotice(active: model.modal == nil))
@@ -179,7 +191,7 @@ private struct PageView: View {
         case .edit(let kind, let id): EntryEditor(kind: kind, id: id)
         case .photo: PhotoScreen()
         case .sources: SourcesScreen()
-        case .healthImport: SourcesScreen(healthOnly: true)
+        case .healthImport: HealthScreen()
         case .libre: LibreScreen()
         case .match(let id, let other): MatchScreen(mealID: id, nutritionID: other)
         case .reminders: ReminderSettingsScreen()

@@ -130,6 +130,8 @@ struct Revision: Codable, Equatable {
 struct Entry: Identifiable, Codable, Equatable {
     var id = UUID().uuidString
     let source: Source
+    // Keep the diary ID stable when Health replaces a sample with a new UUID.
+    var healthReference: HealthReference?
     var value: Record
     private(set) var history = [Revision]()
 
