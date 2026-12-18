@@ -107,19 +107,30 @@ struct LibreBotSharing: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Toggle("Share Libre with Grok Bot", isOn: Binding(
+            Toggle(agent.botEnabled ? "Share Libre with Grok Bot" : "One-time Libre invite", isOn: Binding(
                 get: { agent.sharingLibre },
                 set: { enabled in
                     if enabled { confirming = true } else { agent.stopSharing() }
                 }
             ))
             .font(.rounded(.body, .semibold)).tint(Paint.green)
-            .disabled(!agent.botEnabled || model.diary.watch?.status != .active)
+            .disabled(model.diary.watch?.status != .active)
             .accessibilityIdentifier("shareLibreWithBot")
-            if !agent.botEnabled {
-                Footnote("Waiting for the Bot webhook. Refresh the AI connection after setup.")
-            } else if model.diary.watch?.status != .active {
+            if model.diary.watch?.status != .active {
                 Footnote("Resume the breakfast comparison to share readings.")
+            } else if !agent.botEnabled {
+                if let invitation = agent.invitation {
+                    ShareLink(item: invitation) {
+                        Label("Share private invite", systemImage: "square.and.arrow.up")
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                    }
+                    Footnote("Your teammate can paste the invite into the connected Bot. It expires five minutes after the reading.")
+                } else if agent.sharingLibre {
+                    ProgressView("Preparing invite…")
+                } else {
+                    Footnote(agent.state == .unavailable ? "Invite expired or unavailable. Try again with a fresh reading." :
+                        "Share one reading with the connected Bot without a webhook.")
+                }
             } else if agent.sharingLibre {
                 Footnote("Each breakfast review includes your latest reading if it’s under five minutes old.")
                 Button("Send latest reading") { agent.shareLatest(in: model) }
@@ -128,10 +139,12 @@ struct LibreBotSharing: View {
         }
         .confirmationDialog("Share real glucose with your teammate’s Bot?", isPresented: $confirming,
                             titleVisibility: .visible) {
-            Button("Share during this presentation") { agent.shareLatest(in: model) }
+            Button(agent.botEnabled ? "Share during this presentation" : "Create private invite") { agent.shareLatest(in: model) }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Your latest glucose, time and trend go through \(agent.host) to Grok Bot now and on each breakfast review. The Bot owner may see or retain them. Stopping prevents future shares. OpenAI chat gets no live readings.")
+            Text(agent.botEnabled
+                 ? "Your latest glucose, time and trend go through \(agent.host) to Grok Bot now and on each breakfast review. The Bot owner may see or retain them. Stopping prevents future shares."
+                 : "Upload your latest glucose, time and trend to \(agent.host). Anyone with the invite and connector key can read them until expiry. The Bot owner may retain them.")
         }
     }
 }

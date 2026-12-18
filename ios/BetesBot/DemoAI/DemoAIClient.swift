@@ -100,6 +100,7 @@ struct DemoAIClient: Sendable {
         let reviewId: UUID
         let snapshot: DemoAISnapshot
         let liveGlucose: SharedLibreReading?
+        let manual: Bool?
     }
 
     func connect() async throws -> Status {
@@ -112,8 +113,10 @@ struct DemoAIClient: Sendable {
         try await json("POST", "v1/chat", body: Chat(message: message, history: history, snapshot: snapshot))
     }
 
-    func startReview(id: UUID, snapshot: DemoAISnapshot, liveGlucose: SharedLibreReading? = nil) async throws -> DemoAIReview {
-        try await json("POST", "v1/reviews", body: Review(reviewId: id, snapshot: snapshot, liveGlucose: liveGlucose))
+    func startReview(id: UUID, snapshot: DemoAISnapshot, liveGlucose: SharedLibreReading? = nil,
+                     manual: Bool = false) async throws -> DemoAIReview {
+        try await json("POST", "v1/reviews", body: Review(reviewId: id, snapshot: snapshot,
+                                                          liveGlucose: liveGlucose, manual: manual ? true : nil))
     }
 
     func review(id: UUID) async throws -> DemoAIReview {

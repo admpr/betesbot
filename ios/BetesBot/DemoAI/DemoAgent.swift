@@ -25,6 +25,7 @@ final class DemoAgent {
     var chatName: String { provider == "openai" ? "OpenAI" : provider == "grok" ? "Grok" : "Local" }
     private(set) var botEnabled = false
     private(set) var sharingLibre = false
+    private(set) var invitation: String?
     private(set) var state = ReviewState.idle
     private(set) var host = ""
     private var reviewID: UUID?
@@ -56,6 +57,7 @@ final class DemoAgent {
     }
 
     private func cancelReview() {
+        invitation = nil
         task?.cancel()
         task = nil
         if let client, let id = reviewID {
@@ -72,18 +74,19 @@ final class DemoAgent {
     }
 
     func shareLatest(in model: AppModel) {
-        guard model.livePreview, botEnabled, model.diary.watch?.status == .active,
+        guard model.livePreview, client != nil, model.diary.watch?.status == .active,
               let reading = SharedLibreReading(feed: model.libre, now: .now) else {
-            model.error = "A fresh Libre reading and an active Grok Bot review are required."
+            model.error = "Wait for a fresh Libre reading and check that the breakfast comparison is active."
             return
         }
         sharingLibre = true
-        review(model.diary, reading: reading)
+        review(model.diary, reading: reading, manual: !botEnabled)
     }
 
-    func review(_ diary: Diary, reading: SharedLibreReading? = nil) {
+    func review(_ diary: Diary, reading: SharedLibreReading? = nil, manual: Bool = false) {
         cancelReview()
-        guard botEnabled, let client, diary.watch?.status == .active,
+        guard botEnabled || (manual && sharingLibre && reading != nil),
+              let client, diary.watch?.status == .active,
               let snapshot = DemoAISnapshot(diary: diary) else {
             sharingLibre = false
             return
@@ -95,8 +98,12 @@ final class DemoAgent {
         task = Task { [weak self] in
             do {
                 try Task.checkCancellation()
-                var response = try await client.startReview(id: id, snapshot: snapshot, liveGlucose: live)
-                for _ in 0..<40 {
+                var response = try await client.startReview(id: id, snapshot: snapshot, liveGlucose: live, manual: manual)
+                guard self?.reviewID == id, !Task.isCancelled else { return }
+                if manual {
+                    self?.invitation = "Use BetesBot MCP get_breakfast_comparison with reviewId \(id.uuidString). Confirm whether liveGlucose is present, keeping the value private. Use only the fictional snapshot for submit_review with that ID. Choose ask if snapshot.pending is true, otherwise update. No medical advice or forwarding."
+                }
+                for _ in 0..<(manual ? 140 : 40) {
                     if response.status != "pending" { break }
                     try await Task.sleep(for: .seconds(2))
                     response = try await client.review(id: id)
@@ -112,6 +119,8 @@ final class DemoAgent {
                 guard self?.reviewID == id, !Task.isCancelled else { return }
                 self?.state = .unavailable
             }
+            self?.invitation = nil
+            if manual { self?.sharingLibre = false }
             self?.reviewID = nil
             try? await client.cancelReview(id: id)
         }

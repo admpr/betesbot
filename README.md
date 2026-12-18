@@ -39,7 +39,7 @@ Open **Settings → Demo controls → Connect AI** with a code from the [demo ba
 
 The [Grok Bot routine](docs/grok-bot.md) can separately review a changed comparison through MCP. The [voice reply link](docs/demo-reply.md) lets a teammate’s demo propose a meal time for review. Only the person holding the phone can confirm a change.
 
-The connection shares a limited fictional summary, typed questions and recent cloud exchanges. Keep personal details out of demo chat. Switching to the private diary disconnects the session. Camera and library selections and the [staged photo](ios/Artwork/README.md) are processed on the phone.
+Chat shares a limited fictional summary, typed questions and recent cloud exchanges. Separately, a presenter can opt in to share a fresh Libre reading with the connected Grok Bot. The Bot owner may see or retain it. Keep personal details out of demo chat. Switching to the private diary disconnects the session. Camera and library selections and the [staged photo](ios/Artwork/README.md) are processed on the phone.
 
 Readings can be delayed or missing. Use the original glucose monitoring system for alarms and treatment decisions. BetesBot offers no emergency monitoring, predictions or dosing advice.
 

@@ -173,7 +173,7 @@ final class AppModel {
             if !presentingMonth { try storage?.write(copy, mode: mode) }
             let old = diary.notificationDates
             if diary.healthLink != nil && copy.healthLink == nil { health.invalidate() }
-            let refreshBot = isDemo && demoAI.botEnabled &&
+            let refreshBot = isDemo && (demoAI.botEnabled || demoAI.sharingLibre) &&
                 (diary.watch?.id != copy.watch?.id || diary.comparison != copy.comparison)
             diary = copy
             if refreshBot {
@@ -208,6 +208,7 @@ final class AppModel {
             libre.invalidate()
             health.invalidate()
             demoAI.disconnect()
+            clearComposer()
             self.mode = mode
             conversation = []
             entryToReveal = nil
@@ -268,11 +269,20 @@ final class AppModel {
     }
 
     private func clearPresentationState() {
+        clearComposer()
         libre.invalidate()
         health.invalidate()
         conversation = []
         message = nil
         entryToReveal = nil
         revealAfterDismissal = nil
+    }
+
+    private func clearComposer() {
+        quickAdd = false
+        chatDraft = ""
+        chatOutbox = nil
+        chatBusy = false
+        composing = false
     }
 }
