@@ -65,6 +65,17 @@ xcodebuild -project ios/BetesBot.xcodeproj -scheme BetesBot \
 
 Choose an installed simulator name if yours differs. The [unit tests](ios/BetesBotTests) use synthetic fixtures. The [UI tests](ios/BetesBotUITests/DiaryFlowTests.swift) use an isolated in-memory diary.
 
+## Grok Bot template setup
+
+The shared [BetesBot Grok Bot template](https://x.ai/bot/_8YnTirhfQ7tjpiuRh-aI) includes the bot profile, medical guardrails, the `mazed` skill, the **BetesBot Demo Breakfast Review Webhook** routine, and connector notes.
+
+Public templates exclude secrets, custom MCP connections, and local files. After importing the template:
+
+1. **BetesBot demo MCP connector** (for the breakfast-review flow): add a custom remote HTTPS MCP server pointing to `https://betesbot-vienna-975057.fly.dev/mcp` with the `Authorization` Bearer header from the backend owner (exposes `get_breakfast_comparison` and `submit_review`).
+2. **Webhook wiring** (only if the backend should wake your copy of the bot): enable the imported **BetesBot Demo Breakfast Review Webhook** routine and provide its generated webhook URL and key to the backend.
+3. **Mazed MCP + API key** (for building or running Diabetologist voice/video calls): connect the Mazed MCP server with your own `MAZED_API_KEY` and attach a voice/video channel, or test the live [Mazed video room](https://meet.mazed.ai/betesbot-diabetologist-video-room-88nv) directly.
+4. **Demo data** (optional): local files from `/workspace/betesbot-demo/` are not bundled; ask the bot to generate sample logs or point it at your own data.
+
 ## Review the implementation
 
 | Area | Start here |
