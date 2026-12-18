@@ -1,7 +1,40 @@
 import Foundation
 
-/// Only the demo comparison and two local day counts can enter a backend request.
+/// Only fictional comparison data, counts and optional presentation totals can leave the phone.
 struct DemoAISnapshot: Codable, Equatable, Sendable {
+    struct Month: Codable, Equatable, Sendable {
+        var meals = 0
+        var carbs = 0
+        var workouts = 0
+        var minutes = 0
+        var injectionLogs = 0
+        var readings = 0
+
+        init?(diary: Diary) {
+            guard let day = diary.demoDay, diary.entries.contains(where: { $0.source == .fictional }) else { return nil }
+            let dates = day.shifted(days: -30)..<day
+            var grams = 0.0
+            for entry in diary.visibleEntries where dates.contains(entry.time) {
+                switch entry.details {
+                case .meal(let meal):
+                    meals += 1
+                    grams += meal.carbs ?? 0
+                case .workout(let workout):
+                    workouts += 1
+                    minutes += workout.minutes
+                case .injection: injectionLogs += 1
+                default: break
+                }
+            }
+            carbs = Int(grams.rounded())
+            readings = diary.sensor.count { dates.contains($0.time) && $0.source != .libreLinkUp }
+        }
+
+        var summary: String {
+            "The last 30 fictional days include \(workouts) workouts (\(minutes) minutes), \(meals) meals and snacks, \(injectionLogs) injection logs and \(readings) glucose readings."
+        }
+    }
+
     struct Counts: Codable, Equatable, Sendable {
         let entries: Int
         let readings: Int
@@ -38,9 +71,12 @@ struct DemoAISnapshot: Codable, Equatable, Sendable {
     let mornings: [Summary]
     let today: Counts
     let yesterday: Counts
+    let month: Month?
 
     init?(diary: Diary) {
-        guard let demoDay = diary.demoDay else { return nil }
+        guard let demoDay = diary.demoDay, diary.libreLink == nil, diary.healthLink == nil,
+              !diary.sensor.contains(where: { $0.source == .libreLinkUp }) else { return nil }
+        month = Month(diary: diary)
         let calendar = Calendar.current
         let anchor = calendar.startOfDay(for: demoDay)
         let comparison = diary.comparison
@@ -91,5 +127,6 @@ struct DemoAISnapshot: Codable, Equatable, Sendable {
         try values.encode(mornings, forKey: .mornings)
         try values.encode(today, forKey: .today)
         try values.encode(yesterday, forKey: .yesterday)
+        try values.encodeIfPresent(month, forKey: .month)
     }
 }

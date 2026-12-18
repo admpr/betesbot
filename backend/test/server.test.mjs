@@ -51,6 +51,7 @@ test('only strict demo summaries pass to chat and provider errors stay private',
   for (const body of [
     { ...question, mode: 'personal' }, { ...question, history: [{ role: 'system', content: 'Test' }] },
     { ...question, snapshot: { ...snapshot, notes: 'test' } },
+    { ...question, snapshot: { ...snapshot, month: { patient: 'test' } } },
     { ...question, snapshot: { ...snapshot, mornings: [{ ...snapshot.mornings[0], source: 'test' }] } },
   ]) assert.equal((await call('/v1/chat', body)).status, 400)
   assert.equal(calls, 0)

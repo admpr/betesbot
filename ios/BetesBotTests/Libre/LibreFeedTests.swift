@@ -83,6 +83,61 @@ private final class FeedContext {
 }
 
 final class LibreFeedTests: XCTestCase {
+    @MainActor func testPresentationNeverMergesLiveGlucoseWithSyntheticHistory() async throws {
+        let c = FeedContext()
+        try await c.connect()
+        let original = c.model.diary
+        c.model.presentMonth(live: true)
+        XCTAssertTrue(c.model.livePreview)
+        XCTAssertTrue(c.model.isDemo)
+        let snapshot = try XCTUnwrap(DemoAISnapshot(diary: c.model.diary))
+        XCTAssertEqual(snapshot.month?.injectionLogs, 60)
+        XCTAssertEqual(snapshot.month?.meals, 110)
+        XCTAssertGreaterThan(snapshot.month?.workouts ?? 0, 6)
+        await c.feed.refresh(in: c.model)
+        XCTAssertFalse(c.feed.previewTrace.isEmpty)
+        XCTAssertNil(c.model.diary.libreLink)
+        XCTAssertFalse(c.model.diary.sensor.contains { $0.source == .libreLinkUp })
+        XCTAssertEqual(snapshot, DemoAISnapshot(diary: c.model.diary))
+        c.model.change { $0.notes = "Fictional" }
+        c.model.endPresentation()
+        XCTAssertTrue(c.feed.previewTrace.isEmpty)
+        XCTAssertFalse(c.model.isDemo)
+        XCTAssertEqual(original, c.model.diary)
+    }
+
+    @MainActor func testLatePreviewResponseCannotReachRestoredDiary() async throws {
+        let c = FeedContext()
+        try await c.connect()
+        let original = c.model.diary
+        c.model.presentMonth(live: true)
+        await c.service.pauseNextRequest()
+        let pending = Task { await c.feed.refresh(in: c.model) }
+        await c.service.waitUntilPaused()
+        c.model.endPresentation()
+        await c.service.resume()
+        await pending.value
+        XCTAssertTrue(c.feed.previewTrace.isEmpty)
+        XCTAssertNil(c.feed.current)
+        XCTAssertEqual(original, c.model.diary)
+    }
+
+    func testMonthFillsCalendarDaysAndPreservesBreakfastEvidence() throws {
+        let diary = DemoDiary.month()
+        let day = try XCTUnwrap(diary.demoDay)
+        XCTAssertEqual(diary.comparison, DemoDiary.make(day: day).comparison)
+        XCTAssertEqual(Set(diary.sensor.map(\.time)).count, diary.sensor.count)
+        XCTAssertEqual(Set(diary.entries.map(\.id)).count, diary.entries.count)
+        for i in 1...30 {
+            let date = day.shifted(days: -i)
+            let entries = diary.entries(on: date)
+            XCTAssertGreaterThanOrEqual(entries.filter { $0.meal != nil }.count, 3)
+            XCTAssertTrue(entries.contains { if case .injection = $0.details { return true }; return false })
+            let period = try XCTUnwrap(Calendar.current.dateInterval(of: .day, for: date))
+            XCTAssertEqual(diary.readings(on: date).count, Int(period.duration / 300))
+        }
+    }
+
     @MainActor func testSignInAloneNeverAddsRecordsOrPersistsAccess() async throws {
         let c = FeedContext()
         let profiles = try await c.signIn()
