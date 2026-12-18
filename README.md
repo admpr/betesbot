@@ -17,7 +17,7 @@ BetesBot is an iPhone diary for people with type 1 diabetes. It brings meals, wo
 ### Screen recording
 
 <a href="docs/videos/ScreenRecording_12-18-2026%2018-28-56_1.MP4">
-  <img src="docs/videos/preview.jpg" width="240" alt="Log insulin form with 2 units of Demo insulin and the current time. Open the 26-second iPhone screen recording.">
+  <img src="docs/videos/preview.gif" width="300" alt="Animated iPhone screen recording: a LibreLink reading, a quick insulin entry, the diary timeline and the Assistant chat bar. Open the video file.">
 </a>
 
 [Watch the 26-second recording on iPhone](docs/videos/ScreenRecording_12-18-2026%2018-28-56_1.MP4): a LibreLink reading, a quick insulin entry, the diary timeline and the Assistant chat bar.
