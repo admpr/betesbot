@@ -90,6 +90,11 @@ struct DemoScreen: View {
                         .accessibilityIdentifier("advanceDemo")
                 }.surface(padding: 15)
                 VStack(spacing: 0) {
+                    RowLink(icon: "sparkles", title: model.grok.client == nil ? "Connect Grok" : "Grok settings",
+                            detail: model.grok.client == nil ? nil : model.grok.summary) {
+                        model.open(.grok)
+                    }.accessibilityIdentifier("grokSetup")
+                    Hairline()
                     if step == .answer {
                         RowLink(icon: "waveform", title: "Receive a demo reply") {
                             model.open(.demoReply)

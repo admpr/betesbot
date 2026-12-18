@@ -263,7 +263,8 @@ struct DiaryPrompt: View {
     var body: some View {
         let diary = model.diary
         if let pending = diary.pendingMorning, Calendar.current.isDate(pending.time, inSameDayAs: model.day) {
-            PromptCard(title: "Did you eat before or after the gym?",
+            PromptCard(eyebrow: model.grok.state == .ask ? "Grok Bot" : nil,
+                       title: "Did you eat before or after the gym?",
                        action: { model.openTiming(pending.id) })
                 .accessibilityIdentifier("breakfastCheck")
         } else if model.isDemo, let day = diary.demoDay, Calendar.current.isDate(day, inSameDayAs: model.day),
@@ -279,7 +280,8 @@ struct DiaryPrompt: View {
         } else if let watch = diary.watch, watch.status == .active,
                   let morning = diary.comparison.mornings.first(where: { Calendar.current.isDate($0.time, inSameDayAs: model.day) }),
                   morning.outcome != .timeUnknown {
-            PromptCard(eyebrow: "Gym breakfasts", title: resultText(morning), action: { model.open(.investigation) })
+            PromptCard(eyebrow: model.grok.state == .update ? "Grok Bot" : "Gym breakfasts",
+                       title: resultText(morning), action: { model.open(.investigation) })
         }
     }
 

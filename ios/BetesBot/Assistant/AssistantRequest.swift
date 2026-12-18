@@ -1,0 +1,41 @@
+import Foundation
+
+extension AppModel {
+    func askAssistant(_ prompt: String) async {
+        guard !Task.isCancelled else { return }
+        let session = grok.session
+        let route = DiaryLanguage.classifyLocally(prompt)
+        if route == .safetyBoundary {
+            conversation.append(Exchange(prompt: prompt, response: diary.answer(for: route), usedModel: false))
+            return
+        }
+        if let reply = diary.mealTimeAnswer(to: prompt, following: conversation.last?.response) {
+            conversation.append(Exchange(prompt: prompt, response: reply, usedModel: false))
+            return
+        }
+
+        var fallback = false
+        if isDemo, grok.chatEnabled, let client = grok.client, let snapshot = GrokSnapshot(diary: diary) {
+            let run = diary.watch?.id
+            let history = conversation.filter { $0.grokSession == session }.suffix(3).flatMap {
+                [GrokTurn(role: "user", content: $0.prompt), GrokTurn(role: "assistant", content: $0.response.text)]
+            }
+            do {
+                let response = try await client.chat(message: prompt, history: history, snapshot: snapshot)
+                guard !Task.isCancelled, isDemo, session == grok.session, run == diary.watch?.id,
+                      snapshot == GrokSnapshot(diary: diary) else { return }
+                let answer = try response.answer(in: diary)
+                conversation.append(Exchange(prompt: prompt, response: answer, usedModel: false, grokSession: session))
+                return
+            } catch {
+                guard !Task.isCancelled, session == grok.session, run == diary.watch?.id else { return }
+                fallback = true
+            }
+        }
+
+        let result = await DiaryLanguage.classify(prompt)
+        guard !Task.isCancelled, session == grok.session else { return }
+        conversation.append(Exchange(prompt: prompt, response: diary.answer(for: result.intent),
+                                     usedModel: result.usedModel, localFallback: fallback))
+    }
+}

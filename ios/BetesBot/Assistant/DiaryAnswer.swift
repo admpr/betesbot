@@ -1,7 +1,7 @@
 import Foundation
 
 struct DiaryAnswer: Equatable {
-    let text: String
+    var text: String
     var link: String?
     var page: Page?
     var showDay: Date?
@@ -24,6 +24,8 @@ struct Exchange: Identifiable {
     let prompt: String
     let response: DiaryAnswer
     let usedModel: Bool
+    var grokSession: UUID?
+    var localFallback = false
 }
 
 extension Diary {
