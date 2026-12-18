@@ -23,6 +23,20 @@ struct TopBar: View {
                     .accessibilityAddTraits(.isHeader)
             }
             Spacer(minLength: 0)
+            // From main: the demo controls in the demo diary, and the 30-day presentation when Libre is linked.
+            if showsDay && (model.isDemo || model.diary.linkedKey != nil) {
+                Button {
+                    if model.isDemo { model.open(.demo) }
+                    else { model.open(.presentation) }
+                } label: {
+                    Label(model.presentingMonth ? "30 days" : model.isDemo ? "Demo" : "Present",
+                          systemImage: "play.circle")
+                        .font(.rounded(.subheadline, .semibold)).foregroundStyle(Paint.ink)
+                        .padding(.horizontal, 14).frame(minHeight: 44)
+                }
+                .buttonStyle(MorphGlassStyle(rest: 22, pressed: 13))
+                .accessibilityIdentifier("diaryMode")
+            }
             circle("gearshape", label: "Settings", id: "settings") { model.open(.settings) }
         }
         .frame(minHeight: 44)

@@ -18,7 +18,7 @@ Open [BetesBot.xcodeproj](ios/BetesBot.xcodeproj) in Xcode. Choose the **BetesBo
 
 1. Tap **Did you eat before or after the gym?** Choose **07:45** and confirm. The highlighted readings run from 07:45 to 09:45. Both group medians are now +1.4 mmol/L.
 2. Tap **Change my answer** and choose **09:20**. The same sensor trace now supplies a different pair of readings. Open **Review visit note** to see the revised draft.
-3. For the full story, tap **Demo → Start from the photo → Reset demo**. [Follow the walkthrough](docs/walkthrough.md) to link one jar of oats, add the workout, import history and review a late sync.
+3. For the full story, tap **Settings → Demo controls → Start from the photo → Reset demo**. [Follow the walkthrough](docs/walkthrough.md) to link one jar of oats, add the workout, import history and review a late sync.
 
 Tap the glucose card to inspect any recorded point. The palette button enables optional colors for a chosen range. Labels and VoiceOver distinguish readings below, within and above that range. Private mode starts with no limits.
 
@@ -27,11 +27,19 @@ Tap the glucose card to inspect any recorded point. The palette button enables o
 - **Diary** records meals, reusable portions, workouts, glucose and confirmed injections. Open an entry to see its source and corrections. Optional reminders check the log without assuming an injection was missed.
 - **Assistant** answers supported questions with local diary tools. On supported iPhones, Apple’s on-device language model can route unfamiliar wording to a read-only view. Calculations and write confirmations stay in the app.
 - **Insights** compares one saved breakfast and portion before or after morning workouts. Open either median to inspect its calculation. Review exclusions, pause the question or prepare a visit note.
-- **Private diary** is available from the sliders button on the Diary tab. Add a LibreView file or connect a source under **Data sources**. Local files use iOS file protection and are excluded from backup.
+- **Private diary** is available in **Settings → Open private diary**. Add a LibreView file or connect a source under **Data sources**. Local files use iOS file protection and are excluded from backup.
 - **[Apple Health](docs/apple-health.md)** brings workouts and carbohydrates into the diary. Review 7, 30 or 90 days and choose **Sync on open** or **Import once**. BetesBot never writes to Health.
 - **[LibreLinkUp](docs/librelinkup.md)** is an optional, unofficial source for the private diary. With permission for automated access, BetesBot can check for recent readings about once a minute while the private diary is open. The app shows the measurement time and hides stale trends. The replay uses no account.
 
-The demo uses fictional records and a [staged photo](ios/Artwork/README.md). Camera or library selections in the demo are processed on the phone. The app does not upload diary data. It has no live Grok Bot, Mazed or blockchain connection. The [optional voice reply link](docs/demo-reply.md) only proposes an answer in the fictional diary.
+## Optional demo connection
+
+For a longer presentation, choose **Settings → Present 30 days**. **Show my Libre trace today** uses the linked private account for a separate, visible graph. Use **Use only sample data** when the audience should see no real readings. The previous 30 days contain fictional meals, workouts, injection logs and glucose curves. No fictional records are written to the private diary or Health. End the presentation in Settings to restore the previous diary.
+
+Open **Settings → Demo controls → Connect AI** with a code from the [demo backend](backend/README.md). The assistant can then use OpenAI or Grok for questions about the fictional records. Try “Why was today’s breakfast left out?” The provider appears on each cloud reply. A failed request falls back to local tools.
+
+The [Grok Bot routine](docs/grok-bot.md) can separately review a changed comparison through MCP. The [voice reply link](docs/demo-reply.md) lets a teammate’s demo propose a meal time for review. Only the person holding the phone can confirm a change.
+
+The connection shares a limited fictional summary, typed questions and recent cloud exchanges. Keep personal details out of demo chat. Switching to the private diary disconnects the session. Camera and library selections and the [staged photo](ios/Artwork/README.md) are processed on the phone.
 
 Readings can be delayed or missing. Use the original glucose monitoring system for alarms and treatment decisions. BetesBot offers no emergency monitoring, predictions or dosing advice.
 
@@ -51,6 +59,7 @@ Choose an installed simulator name if yours differs. The [unit tests](ios/BetesB
 
 | Area | Start here |
 | --- | --- |
+| Cloud chat and Grok Bot | [Phone](ios/BetesBot/DemoAI), [server](backend/server.mjs), [read-only tools](backend/chat.mjs), [MCP](backend/bot.mjs) |
 | Synthetic records and expected outcomes | [DemoDiary](ios/BetesBot/Data/DemoDiary.swift) |
 | Comparisons and follow-up decisions | [BreakfastComparison](ios/BetesBot/Data/BreakfastComparison.swift) and [BreakfastReview](ios/BetesBot/Data/BreakfastReview.swift) |
 | Timing and corrections | [TimingScreen](ios/BetesBot/Assistant/TimingScreen.swift) and [MealTimeProposal](ios/BetesBot/Assistant/MealTimeProposal.swift) |

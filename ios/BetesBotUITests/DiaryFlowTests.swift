@@ -20,7 +20,12 @@ final class DiaryFlowTests: XCTestCase {
             if control.frame.midY < app.frame.midY { app.swipeDown() } else { app.swipeUp() }
         }
         XCTAssertTrue(control.isHittable, "Inaccessible control \(id)", file: file, line: line)
-        control.tap()
+        if id.hasPrefix("tab.") {
+            // Tap the center of the native glass tab, away from the adjacent tabs' overlapping edges.
+            control.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.18)
+        } else {
+            control.tap()
+        }
     }
 
     private func check(_ text: String, file: StaticString = #filePath, line: UInt = #line) {
@@ -124,7 +129,8 @@ final class DiaryFlowTests: XCTestCase {
 
     func testDemoLinkRequiresCurrentCodeThenManualConfirmation() throws {
         start()
-        tap("diaryMode")
+        tap("tab.Settings")
+        tap("demoControls")
         tap("pairReply")
         let code = app.staticTexts["demoCode"]
         XCTAssertTrue(code.waitForExistence(timeout: 5))
@@ -148,7 +154,8 @@ final class DiaryFlowTests: XCTestCase {
 
     func testDemoLinkCannotBypassLeavingTheInvitationScreen() throws {
         start()
-        tap("diaryMode")
+        tap("tab.Settings")
+        tap("demoControls")
         tap("pairReply")
         let code = app.staticTexts["demoCode"]
         XCTAssertTrue(code.waitForExistence(timeout: 5))
@@ -356,7 +363,8 @@ final class DiaryFlowTests: XCTestCase {
         check("For my next visit")
         capture("VisitNote")
         tap("saveNote")
-        tap("diaryMode")
+        tap("tab.Settings")
+        tap("demoControls")
         tap("syncEighth")
         check("Breakfast before or after training?")
         capture("Eighth")
@@ -365,6 +373,30 @@ final class DiaryFlowTests: XCTestCase {
         check("An earlier breakfast arrived")
         check("Asked about meal time")
         capture("History")
+    }
+
+    func testPresentationCalendarAndExit() {
+        start()
+        tap("diaryMode")
+        tap("presentMonth")
+        tap("presentSamples")
+        tap("monthDay.-1")
+        check("Demo insulin")
+        capture("SampleHistory")
+        tap("diaryMode")
+        tap("presentMonth")
+        tap("endPresentation")
+        XCTAssertTrue(app.buttons["breakfastCheck"].waitForExistence(timeout: 4))
+        XCTAssertFalse(app.buttons["monthDay.-1"].exists)
+    }
+
+    func testDemoAIConnectionIsInDemoControls() {
+        start()
+        tap("tab.Settings")
+        tap("demoControls")
+        tap("demoAISetup")
+        check("Demo connection")
+        XCTAssertFalse(app.buttons["connectDemoAI"].isEnabled)
     }
 
     func testAssistantOpensAnException() {

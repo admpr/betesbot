@@ -108,7 +108,7 @@ struct GlassTabBar: View {
 
     private var field: some View {
         @Bindable var model = model
-        return TextField("Ask BetesBot", text: $model.chatDraft, axis: .vertical)
+        return TextField(model.demoAI.chatEnabled ? "Ask about the demo" : "Ask BetesBot", text: $model.chatDraft, axis: .vertical)
             .font(.rounded(.body, .medium))
             .lineLimit(1...5)
             .focused($typing)
