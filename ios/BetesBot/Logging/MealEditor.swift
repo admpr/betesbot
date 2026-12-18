@@ -235,7 +235,7 @@ struct MealEditor: View {
         if let saved = model.diary.entry(entry.id), let match = model.diary.possibleMatch(for: saved) {
             model.open(.match(entry.id, match.id))
         } else {
-            model.show(.diary)
+            model.reveal(entry)
             model.toast(isNew ? "Meal saved" : "Meal updated")
         }
     }

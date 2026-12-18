@@ -152,7 +152,7 @@ struct RangeReviewScreen: View {
                         Text("mmol/L").font(.rounded(.subheadline)).foregroundStyle(Paint.dim)
                     }
                     if let error { Text(error).font(.footnote).foregroundStyle(Paint.orange) }
-                    Button("Use demo values (4.0–8.0)") {
+                    Button("Use demo values (\(4.0.oneDecimal)–\(8.0.oneDecimal))") {
                         low = 4.0.oneDecimal
                         high = 8.0.oneDecimal
                         editing = false

@@ -13,6 +13,8 @@ struct EntryEditor: View {
     @State private var confirmingInjection = false
     @State private var isMg = false
     @State private var loaded = false
+    private enum Field { case title, amount, note }
+    @FocusState private var focused: Field?
 
     private var original: Entry? { id.flatMap(model.diary.entry) }
     private var units: String { isMg ? "mg/dL" : "mmol/L" }
@@ -91,26 +93,30 @@ struct EntryEditor: View {
             case .workout:
                 InputCard("Workout details") {
                     TextRow(title: "Activity", placeholder: "e.g. Cycling", text: $title, identifier: "workoutName")
-                    Hairline()
-                    TimeRow(label: "Started", time: $date)
+                        .focused($focused, equals: .title).submitLabel(.next).onSubmit { focused = .amount }
                     Hairline()
                     TextRow(title: "Duration", placeholder: "Minutes", text: $quantity,
                             number: true, suffix: "min", identifier: "duration")
+                        .focused($focused, equals: .amount)
+                    Hairline()
+                    TimeRow(label: "Started", time: $date)
                     if let minutes = Int(quantity.trimmed), (1...1440).contains(minutes) {
                         Text("Ends at \(date.offset(minutes: minutes).clock)").font(.footnote).foregroundStyle(Paint.dim)
                     }
                 }
             case .injection:
-                Footnote("Only record an injection you already took. This entry won’t calculate or recommend a dose.", icon: "syringe")
-                    .surface(Paint.lilac, radius: 20, padding: 15)
-                InputCard("Injection details") {
+                InputCard("Injection already taken") {
                     TextRow(title: "Insulin type", placeholder: "Type or name", text: $title, identifier: "insulinName")
+                        .focused($focused, equals: .title).submitLabel(.next).onSubmit { focused = .amount }
                     Hairline()
                     TextRow(title: "Amount taken", placeholder: "Units", text: $quantity,
                             number: true, suffix: "units", identifier: "insulinUnits")
+                        .focused($focused, equals: .amount)
                     Hairline()
                     TimeRow(label: "Taken", time: $date)
                 }
+                Footnote("Only record an injection you already took. This entry won’t calculate or recommend a dose.", icon: "syringe")
+                    .surface(Paint.lilac, radius: 20, padding: 15)
                 let already = model.diary.entries(on: date).filter {
                     if case .injection = $0.details { return $0.id != id }
                     return false
@@ -136,17 +142,27 @@ struct EntryEditor: View {
                     .onChange(of: isMg) { _, _ in quantity = "" }
                     TextRow(title: "Glucose", placeholder: "Value", text: $quantity,
                             number: true, suffix: units, identifier: "glucoseValue")
+                        .focused($focused, equals: .amount)
                     Hairline()
                     TimeRow(label: "Measured", time: $date)
                 }
                 Footnote("Enter a value you measured. The diary shows readings in mmol/L and doesn’t provide alerts.")
             }
-            MemoField(value: $note)
+            MemoField(value: $note).focused($focused, equals: .note)
             if let original {
                 Footnote("Originally from \(original.source.name). This correction only changes your diary.", icon: "clock.arrow.circlepath")
             }
         }
         .onAppear { load() }
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                if focused != nil {
+                    Button(focused == .title ? "Next" : "Done") {
+                        focused = focused == .title ? .amount : nil
+                    }.fontWeight(.semibold)
+                }
+            }
+        }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             EditorFooter(title: kind == .injection ? "Review injection" : id == nil ? "Save entry" : "Save correction",
                          error: validation) { submit() }
@@ -176,6 +192,7 @@ struct EntryEditor: View {
     }
 
     private func submit() {
+        focused = nil
         validation = nil
         if let checkID, !model.diary.canRespondToCheck(checkID) { confirmingInjection = false; return }
         guard model.isDemo || date <= .now else { validation = "Choose a time in the past."; return }
@@ -216,8 +233,7 @@ struct EntryEditor: View {
             else if let id { diary.correct(id, to: item.value) }
             else { diary.entries.append(item) }
         }), accepted else { return }
-        model.day = date
-        model.show(.diary)
+        model.reveal(item)
         model.toast(id == nil ? "Entry saved" : "Entry updated")
     }
 }

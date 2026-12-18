@@ -28,6 +28,7 @@ final class AppModel {
     private(set) var mode: DiaryMode
     var day: Date
     var tab = AppTab.diary
+    var entryToReveal: String?
     var modal: Page?
     var path: [Page] = []
     var message: String?
@@ -91,6 +92,12 @@ final class AppModel {
         self.tab = tab
     }
 
+    func reveal(_ entry: Entry) {
+        day = entry.time
+        entryToReveal = entry.id
+        show(.diary)
+    }
+
     func toast(_ text: String) {
         toastTask?.cancel()
         withAnimation(.easeOut(duration: 0.18)) { message = text }
@@ -145,6 +152,7 @@ final class AppModel {
             if storage != nil { UserDefaults.standard.set(mode.rawValue, forKey: "diaryMode") }
             self.mode = mode
             conversation = []
+            entryToReveal = nil
             diary = next
             day = next.demoDay ?? .now
             message = nil
@@ -158,6 +166,7 @@ final class AppModel {
     func resetDemo(staged: Bool) {
         guard isDemo, change(nil, { $0 = DemoDiary.make(staged: staged) }) else { return }
         conversation = []
+        entryToReveal = nil
         day = diary.demoDay ?? .now
         show(.diary)
     }

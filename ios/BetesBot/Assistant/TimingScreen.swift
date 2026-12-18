@@ -150,7 +150,7 @@ struct TimingScreen: View {
                 Image(systemName: choice == answer ? "checkmark.circle.fill" : "circle")
                     .font(.title3).foregroundStyle(choice == answer ? Paint.tint : Paint.faint.opacity(0.65))
             }
-            .padding(.horizontal, 15).padding(.vertical, 12).frame(minHeight: 60)
+            .padding(.horizontal, 15).padding(.vertical, 12).frame(minHeight: 56)
             .background(choice == answer ? Paint.sky : Paint.paper, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
                 .strokeBorder(choice == answer ? Paint.blue : .clear, lineWidth: 1.5))

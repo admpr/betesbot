@@ -90,7 +90,10 @@ final class DiaryFlowTests: XCTestCase {
         tap("saveEntry")
         tap("confirmInjection")
         XCTAssertTrue(app.buttons["addEntry"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Fictional'")).firstMatch.exists)
+        let injection = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Fictional'")).firstMatch
+        XCTAssertTrue(injection.waitForExistence(timeout: 4))
+        capture("ConfirmedLog")
+        XCTAssertTrue(injection.isHittable)
     }
 
     func testAssistantClosesOldFollowUpAfterUnknown() {

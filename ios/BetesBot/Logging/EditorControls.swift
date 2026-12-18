@@ -44,14 +44,17 @@ struct TextRow: View {
     var number = false
     var suffix: String?
     var identifier: String?
+    @Environment(\.dynamicTypeSize) private var type
 
     var body: some View {
-        HStack(spacing: 10) {
+        let layout = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+                                              : AnyLayout(HStackLayout(spacing: 10))
+        layout {
             Text(title).font(.rounded(.subheadline)).layoutPriority(1)
-            Spacer(minLength: 0)
+            if !type.isAccessibilitySize { Spacer(minLength: 0) }
             TextField(placeholder, text: $text)
                 .keyboardType(number ? .decimalPad : .default)
-                .multilineTextAlignment(.trailing)
+                .multilineTextAlignment(type.isAccessibilitySize ? .leading : .trailing)
                 .foregroundStyle(Paint.ink)
                 .font(.body)
                 .accessibilityLabel(title)
@@ -65,12 +68,22 @@ struct TimeRow: View {
     let label: String
     @Binding var time: Date
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var type
 
     var body: some View {
         let latest = model.isDemo ? (model.diary.demoDay ?? .now).at(23, 59) : .now
-        DatePicker(label, selection: $time, in: ...max(time, latest), displayedComponents: [.date, .hourAndMinute])
-            .datePickerStyle(.compact)
-            .font(.rounded(.subheadline))
+        if type.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 9) {
+                Text(label).font(.rounded(.subheadline))
+                DatePicker("\(label) date", selection: $time, in: ...max(time, latest), displayedComponents: .date)
+                    .datePickerStyle(.compact).labelsHidden()
+                DatePicker("\(label) time", selection: $time, in: ...max(time, latest), displayedComponents: .hourAndMinute)
+                    .datePickerStyle(.compact).labelsHidden()
+            }
+        } else {
+            DatePicker(label, selection: $time, in: ...max(time, latest), displayedComponents: [.date, .hourAndMinute])
+                .datePickerStyle(.compact).font(.rounded(.subheadline))
+        }
     }
 }
 

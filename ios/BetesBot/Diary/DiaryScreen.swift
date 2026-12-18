@@ -2,11 +2,27 @@ import SwiftUI
 
 struct DiaryScreen: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reducedMotion
 
     var body: some View {
+        ScrollViewReader { reader in
+            content
+                .task(id: model.entryToReveal) {
+                    guard let id = model.entryToReveal else { return }
+                    await Task.yield()
+                    guard !Task.isCancelled, model.entryToReveal == id else { return }
+                    withAnimation(reducedMotion ? nil : .easeInOut(duration: 0.26)) {
+                        reader.scrollTo(id, anchor: .center)
+                    }
+                    model.entryToReveal = nil
+                }
+        }
+    }
+
+    private var content: some View {
         let entries = model.diary.entries(on: model.day)
         let samples = model.diary.readings(on: model.day)
-        ScrollView(showsIndicators: false) {
+        return ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 14) {
                 TopBar(title: title, dateButton: true)
                 DayStrip().padding(.horizontal, -5)
@@ -50,7 +66,7 @@ struct DiaryScreen: View {
                     LazyVStack(spacing: 0) {
                         ForEach(entries) { entry in
                             if entry.id != entries.first?.id { Hairline().padding(.leading, 60) }
-                            EntryRow(entry: entry)
+                            EntryRow(entry: entry).id(entry.id)
                         }
                     }
                     .padding(.horizontal, 16)

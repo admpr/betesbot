@@ -5,6 +5,7 @@ import Vision
 
 struct PhotoScreen: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var type
     @State private var selectedPhoto: PhotosPickerItem?
     @State private var image: UIImage?
     @State private var camera = false
@@ -31,15 +32,16 @@ struct PhotoScreen: View {
                     Button("Back to diary") { model.show(.diary) }.buttonStyle(ActionStyle())
                 } else {
                     photo
-                    HStack(spacing: 10) {
+                    pairedControls {
                         if UIImagePickerController.isSourceTypeAvailable(.camera) {
                             Button { openCamera() } label: { Label("Camera", systemImage: "camera") }
                                 .buttonStyle(ActionStyle(secondary: true))
                         }
                         PhotosPicker(selection: $selectedPhoto, matching: .images) {
-                            Label("Choose photo", systemImage: "photo.on.rectangle")
+                            Label("Photos", systemImage: "photo.on.rectangle")
                         }
                         .buttonStyle(ActionStyle(secondary: true))
+                        .accessibilityLabel("Choose photo")
                     }
                     if let error { Footnote(error, icon: "exclamationmark.triangle") }
                     if inspecting {
@@ -96,6 +98,10 @@ struct PhotoScreen: View {
         .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
     }
 
+    private var pairedControls: AnyLayout {
+        type.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
+    }
+
     @ViewBuilder private var proposal: some View {
         VStack(alignment: .leading, spacing: 11) {
             if isStaged {
@@ -115,7 +121,7 @@ struct PhotoScreen: View {
             .pickerStyle(.segmented)
             .onChange(of: oats) { _, _ in portions = nil }
             if oats {
-                HStack(spacing: 10) {
+                pairedControls {
                     portion(1, name: "One jar", caption: isStaged ? "Save one for tomorrow" : "One portion")
                     portion(2, name: "Both jars", caption: "Two portions")
                 }
