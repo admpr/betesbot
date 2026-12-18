@@ -177,6 +177,7 @@ struct GlucoseCard: View {
                                     connected: model.diary.linkedKey != nil, conflict: conflict) : nil
             let zone = conflict || status?.fresh == false ? nil : model.diary.zone(for: latest)
             let number = latest.displayValue(in: model.diary.chartRange)
+            let capHeight = UIFont.systemFont(ofSize: numberSize, weight: .semibold).capHeight
             Button { model.open(.chart) } label: {
                 VStack(alignment: .leading, spacing: compact ? 8 : 13) {
                     // The reading and its source share one row. Both align on the top edge of their capitals.
@@ -202,7 +203,7 @@ struct GlucoseCard: View {
                             }
                             .lineLimit(1).minimumScaleFactor(0.65)
                             .alignmentGuide(.capTop) {
-                                $0[.firstTextBaseline] - UIFont.systemFont(ofSize: numberSize, weight: .semibold).capHeight
+                                $0[.firstTextBaseline] - capHeight
                             }
                         }
                         if type < .xxxLarge { Spacer(minLength: 0) }
