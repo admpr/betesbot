@@ -1,0 +1,163 @@
+import SwiftUI
+
+struct EntryEditor: View {
+    @Environment(AppModel.self) private var model
+    let kind: LogKind
+    let id: String?
+    var checkID: String?
+    @State private var date = Date()
+    @State private var title = ""
+    @State private var quantity = ""
+    @State private var note = ""
+    @State private var validation: String?
+    @State private var confirmingInjection = false
+    @State private var isMg = false
+    @State private var loaded = false
+
+    private var original: Entry? { id.flatMap(model.diary.entry) }
+    private var units: String { isMg ? "mg/dL" : "mmol/L" }
+
+    var body: some View {
+        SheetBody {
+            switch kind {
+            case .workout:
+                InputCard("Workout details") {
+                    TextRow(title: "Activity", placeholder: "e.g. Cycling", text: $title, identifier: "workoutName")
+                    Hairline()
+                    TimeRow(label: "Started", time: $date)
+                    Hairline()
+                    TextRow(title: "Duration", placeholder: "Minutes", text: $quantity,
+                            number: true, suffix: "min", identifier: "duration")
+                    if let minutes = Int(quantity.trimmed), (1...1440).contains(minutes) {
+                        Text("Ends at \(date.offset(minutes: minutes).clock)").font(.footnote).foregroundStyle(Paint.dim)
+                    }
+                }
+            case .injection:
+                Footnote("Only record an injection you already took. This entry won’t calculate or recommend a dose.", icon: "syringe")
+                    .surface(Paint.lilac, radius: 20, padding: 15)
+                InputCard("Injection details") {
+                    TextRow(title: "Insulin type", placeholder: "Type or name", text: $title, identifier: "insulinName")
+                    Hairline()
+                    TextRow(title: "Amount taken", placeholder: "Units", text: $quantity,
+                            number: true, suffix: "units", identifier: "insulinUnits")
+                    Hairline()
+                    TimeRow(label: "Taken", time: $date)
+                }
+                let already = model.diary.entries(on: date).filter {
+                    if case .injection = $0.details { return $0.id != id }
+                    return false
+                }
+                if !already.isEmpty {
+                    InputCard("Confirmed on \(date.shortDay)") {
+                        ForEach(already) { item in
+                            HStack {
+                                Text("\(item.time.clock) · \(item.details.title)")
+                                Spacer()
+                                Text(item.details.amount)
+                            }.font(.subheadline)
+                        }
+                    }
+                }
+            case .glucose:
+                InputCard("Measured reading") {
+                    Picker("Units", selection: $isMg) {
+                        Text("mmol/L").tag(false)
+                        Text("mg/dL").tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                    .onChange(of: isMg) { _, _ in quantity = "" }
+                    TextRow(title: "Glucose", placeholder: "Value", text: $quantity,
+                            number: true, suffix: units, identifier: "glucoseValue")
+                    Hairline()
+                    TimeRow(label: "Measured", time: $date)
+                }
+                Footnote("Enter a value you measured. The diary shows readings in mmol/L and doesn’t provide alerts.")
+            }
+            MemoField(value: $note)
+            if let original {
+                Footnote("Originally from \(original.source.name). This correction only changes your diary.", icon: "clock.arrow.circlepath")
+            }
+        }
+        .onAppear { load() }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            EditorFooter(title: kind == .injection ? "Review injection" : id == nil ? "Save entry" : "Save correction",
+                         error: validation) { submit() }
+        }
+        .confirmationDialog("Confirm injection already taken", isPresented: $confirmingInjection, titleVisibility: .visible) {
+            Button("Confirm and save") {
+                if let units = quantity.diaryNumber, units > 0 {
+                    save(.injection(Injection(name: title.trimmed, units: units)))
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("\(title.trimmed) · \(quantity.trimmed) units\n\(date.longDay) at \(date.clock)\nThis only adds a diary record.")
+        }
+        .sheetTitle(id == nil ? "Log \(kind.rawValue.lowercased())" : "Edit entry")
+    }
+
+    private func load() {
+        guard !loaded else { return }
+        loaded = true
+        date = model.logTime
+        if let checkID, let entry = model.diary.entry(checkID) { date = entry.time }
+        guard let original else { return }
+        date = original.time
+        note = original.value.note
+        switch original.details {
+        case .workout(let workout):
+            title = workout.name
+            quantity = String(workout.minutes)
+        case .injection(let injection):
+            title = injection.name
+            quantity = injection.units.compact
+        case .glucose(let value):
+            quantity = value.compact
+        default: break
+        }
+    }
+
+    private func submit() {
+        validation = nil
+        guard model.isDemo || date <= .now else { validation = "Choose a time in the past."; return }
+        switch kind {
+        case .workout:
+            guard !title.trimmed.isEmpty else { validation = "Add an activity name."; return }
+            guard let duration = Int(quantity.trimmed), (1...1440).contains(duration) else {
+                validation = "Enter the duration in whole minutes, up to 24 hours."
+                return
+            }
+            save(.workout(Workout(name: title.trimmed, minutes: duration)))
+        case .injection:
+            guard !title.trimmed.isEmpty else { validation = "Enter the type or name on the label."; return }
+            guard let units = quantity.diaryNumber, units > 0 else {
+                validation = "Check the number of units you already took."
+                return
+            }
+            confirmingInjection = true
+        case .glucose:
+            guard let reading = quantity.diaryNumber, reading > 0 else {
+                validation = "Enter a measured value in \(units)."
+                return
+            }
+            guard reading <= (isMg ? 1000 : 55.6) else {
+                validation = "Check the value and selected units. This number is outside the diary’s supported range."
+                return
+            }
+            save(.glucose(isMg ? reading / 18 : reading))
+        }
+    }
+
+    private func save(_ details: Details) {
+        let item = Entry(id: id ?? UUID().uuidString, source: .manual, time: date, details: details, note: note.trimmed)
+        let verb = id == nil ? "added" : "corrected"
+        guard model.change("You \(verb) \(kind.rawValue.lowercased()) data for \(date.shortDay).", { diary in
+            if let id { diary.correct(id, to: item.value) }
+            else { diary.entries.append(item) }
+            if let checkID { diary.resolveCheck(checkID, as: .reviewed) }
+        }) else { return }
+        model.day = date
+        model.show(.diary)
+        model.toast(id == nil ? "Entry saved" : "Entry updated")
+    }
+}
