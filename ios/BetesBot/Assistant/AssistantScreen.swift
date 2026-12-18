@@ -17,7 +17,8 @@ struct AssistantScreen: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            TopBar(title: model.grok.chatEnabled ? "Grok" : "Assistant").padding(.horizontal, 20)
+            TopBar(title: model.demoAI.chatEnabled ? "\(model.demoAI.chatName) · Demo" : "Assistant")
+                .padding(.horizontal, 20)
             ScrollViewReader { reader in
                 ScrollView(showsIndicators: false) {
                     VStack(alignment: .leading, spacing: 22) {
@@ -25,8 +26,8 @@ struct AssistantScreen: View {
                             welcome
                         } else {
                             HStack {
-                                Label(model.grok.chatEnabled ? "Fictional diary" : "On this iPhone",
-                                      systemImage: model.grok.chatEnabled ? "sparkles" : "lock")
+                                Label(model.demoAI.chatEnabled ? "Fictional diary" : "Local mode",
+                                      systemImage: model.demoAI.chatEnabled ? "sparkles" : "lock")
                                     .font(.rounded(.footnote)).foregroundStyle(Paint.dim)
                                 Spacer()
                                 Button("Clear chat") {
@@ -142,7 +143,7 @@ struct AssistantScreen: View {
 
     private var composer: some View {
         HStack(alignment: .bottom, spacing: 8) {
-            TextField(model.grok.chatEnabled ? "Ask Grok about the demo" : "Ask BetesBot", text: $draft, axis: .vertical)
+            TextField(model.demoAI.chatEnabled ? "Ask about the demo" : "Ask BetesBot", text: $draft, axis: .vertical)
                 .lineLimit(1...4).padding(.leading, 10).padding(.vertical, 9)
                 .focused($focused)
                 .accessibilityLabel("Ask BetesBot").accessibilityIdentifier("assistantQuery")
@@ -173,10 +174,10 @@ struct AssistantScreen: View {
         return VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
                 BotMark(size: 32)
-                Text(exchange.grokSession == nil ? "BetesBot" : "Grok").font(.rounded(.headline, .bold))
+                Text(exchange.providerName ?? "BetesBot").font(.rounded(.headline, .bold))
                 Spacer()
                 if exchange.localFallback {
-                    Text("Local · Grok unavailable").font(.rounded(.caption)).foregroundStyle(Paint.dim)
+                    Text("Local · AI unavailable").font(.rounded(.caption)).foregroundStyle(Paint.dim)
                 } else if exchange.usedModel {
                     Text("On-device model").font(.rounded(.caption)).foregroundStyle(Paint.dim)
                 }

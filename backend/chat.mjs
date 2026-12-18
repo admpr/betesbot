@@ -67,7 +67,7 @@ function read(name, { status, pending, first, second, mornings, today, yesterday
   return { ...summary, mornings, exception: exception(mornings, first, second) }
 }
 
-function answer(output, used) {
+function answer(output, used, provider) {
   const messages = output.filter(item => item.type === 'message')
   const [message] = messages
   if (messages.length !== 1 || message.role !== 'assistant' ||
@@ -75,14 +75,18 @@ function answer(output, used) {
   const { reply, action } = JSON.parse(message.content[0].text)
   if (typeof reply !== 'string' || !reply.trim() || reply.length > 1200 ||
       !actions.includes(action) || (!used.size && action !== 'none')) throw new Error()
-  return { reply: reply.trim(), action, provider: 'grok', tools: [...used] }
+  return { reply: reply.trim(), action, provider, tools: [...used] }
 }
 
 export async function chat({
-  message, history = [], snapshot, apiKey, model = 'grok-4.7', fetchImpl = fetch, signal,
+  message, history = [], snapshot, apiKey, provider = 'grok', model, fetchImpl = fetch, signal,
 }) {
   try {
     if (!apiKey?.trim() || typeof message !== 'string') throw new Error()
+    if (!['grok', 'openai'].includes(provider)) throw new Error()
+    const openAI = provider === 'openai'
+    const endpoint = openAI ? 'https://api.openai.com/v1/responses' : 'https://api.grok.com/v1/responses'
+    model ??= openAI ? 'gpt-5.4-mini' : 'grok-4.7'
     const input = [{ role: 'system', content: instructions }]
     for (const { role, content } of history) {
       if (!['user', 'assistant'].includes(role) || typeof content !== 'string') throw new Error()
@@ -96,7 +100,7 @@ export async function chat({
     // At most one read per tool and one final answer, all under the same deadline.
     for (;;) {
       deadline.throwIfAborted()
-      const response = await fetchImpl('https://api.grok.com/v1/responses', {
+      const response = await fetchImpl(endpoint, {
         method: 'POST', redirect: 'error', signal: deadline,
         headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -113,9 +117,9 @@ export async function chat({
       if (error || status !== 'completed' || !Array.isArray(output) ||
           output.some(item => !['reasoning', 'message', 'function_call'].includes(item.type))) throw new Error()
       const calls = output.filter(item => item.type === 'function_call')
-      if (!calls.length) return answer(output, used)
+      if (!calls.length) return answer(output, used, provider)
 
-      // Stateless replay includes Grok's encrypted reasoning and original call IDs.
+      // Stateless replay preserves the model's encrypted reasoning and original call IDs.
       input.push(...output)
       for (const { name, call_id, arguments: args } of calls) {
         if (typeof name !== 'string' || !Object.hasOwn(reads, name) || used.has(name) ||
@@ -128,6 +132,6 @@ export async function chat({
     }
   } catch {
     // Never propagate provider bodies, request details or cancellation reasons.
-    throw new Error('Grok unavailable')
+    throw new Error('Chat unavailable')
   }
 }

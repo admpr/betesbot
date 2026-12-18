@@ -1,11 +1,11 @@
 import SwiftUI
 
-struct GrokSetupScreen: View {
+struct DemoAISetupScreen: View {
     @Environment(AppModel.self) private var model
     @State private var code = ""
     @State private var failure: String?
     @State private var request: Task<Void, Never>?
-    private var agent: DemoAgent { model.grok }
+    private var agent: DemoAgent { model.demoAI }
 
     private var parts: [String] {
         code.trimmed.components(separatedBy: "#")
@@ -18,7 +18,7 @@ struct GrokSetupScreen: View {
                     HStack(spacing: 12) {
                         BotMark(size: 48, animated: request != nil || agent.state == .pending)
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(agent.client == nil ? "Grok for the demo" : agent.summary)
+                            Text(agent.client == nil ? "Connect AI" : agent.summary)
                                 .font(.rounded(.headline, .bold))
                             if agent.client != nil {
                                 Text(agent.host).font(.footnote).foregroundStyle(Paint.dim)
@@ -28,12 +28,12 @@ struct GrokSetupScreen: View {
                     if agent.client == nil {
                         SecureField("Paste connection code", text: $code)
                             .textInputAutocapitalization(.never).autocorrectionDisabled()
-                            .accessibilityIdentifier("grokCode")
+                            .accessibilityIdentifier("demoAICode")
                             .padding(14).background(Paint.canvas, in: RoundedRectangle(cornerRadius: 16))
                         if parts.count == 2, let host = URL(string: parts[0])?.host {
                             Text(host).font(.footnote).foregroundStyle(Paint.dim)
                         }
-                        Footnote("Your questions, recent Grok replies and a fictional diary summary may go to this server and Grok. Keep personal details out.", icon: "lock")
+                        Footnote("This server can send your questions, recent chat and a fictional summary to OpenAI or Grok. Grok Bot can review the summary. Leave personal details out.", icon: "lock")
                     } else {
                         HStack {
                             Text("Grok Bot")
@@ -41,7 +41,7 @@ struct GrokSetupScreen: View {
                             Text(agent.botEnabled ? agent.state.label : "Not configured").foregroundStyle(Paint.dim)
                         }.font(.subheadline)
                         if !agent.chatEnabled {
-                            Footnote("Chat uses this iPhone until the server has a Grok API key.")
+                            Footnote("Chat runs on this iPhone until the server has an API key.")
                         }
                     }
                     if let failure {
@@ -51,7 +51,7 @@ struct GrokSetupScreen: View {
                         connect()
                     }.buttonStyle(ActionStyle())
                         .disabled(request != nil || (agent.client == nil && code.trimmed.isEmpty))
-                        .accessibilityIdentifier("connectGrok")
+                        .accessibilityIdentifier("connectDemoAI")
                 }.surface()
                 if agent.client != nil {
                     Button("Disconnect", role: .destructive) {
@@ -59,7 +59,7 @@ struct GrokSetupScreen: View {
                         model.back()
                     }.disabled(request != nil)
                 }
-                Footnote("Switching to your private diary or quitting the app disconnects Grok. Your private records stay on this iPhone.")
+                Footnote("The connection ends when you quit or switch to your private diary.")
             }
         }
         .sheetTitle("Demo connection")
@@ -75,23 +75,23 @@ struct GrokSetupScreen: View {
         request = Task {
             defer { request = nil }
             do {
-                let client: GrokClient
+                let client: DemoAIClient
                 let host: String
                 if let existing = agent.client {
                     client = existing
                     host = agent.host
                 } else {
                     guard parts.count == 2, let address = URL(string: parts[0])?.host else {
-                        throw GrokClientError.invalidConfiguration
+                        throw DemoAIClientError.invalidConfiguration
                     }
-                    client = try GrokClient(endpoint: parts[0], token: parts[1])
+                    client = try DemoAIClient(endpoint: parts[0], token: parts[1])
                     host = address
                 }
                 let status = try await client.connect()
                 guard !Task.isCancelled, model.isDemo, agent.session == session else { return }
                 agent.connect(client, host: host, diary: model.diary, status: status)
                 code = ""
-                if status.provider == "grok" { model.show(.assistant) }
+                if agent.chatEnabled { model.show(.assistant) }
             } catch {
                 if !Task.isCancelled { failure = error.localizedDescription }
             }

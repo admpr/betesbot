@@ -2,5 +2,5 @@
 !Dockerfile
 !server.mjs
 !schema.mjs
-!grok.mjs
+!chat.mjs
 !bot.mjs

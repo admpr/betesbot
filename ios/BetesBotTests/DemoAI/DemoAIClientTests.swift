@@ -13,8 +13,8 @@ private actor Stub {
         self.replies = replies
     }
 
-    nonisolated func client() throws -> GrokClient {
-        try GrokClient(endpoint: endpoint + "/", token: token) { try await self.send($0) }
+    nonisolated func client() throws -> DemoAIClient {
+        try DemoAIClient(endpoint: endpoint + "/", token: token) { try await self.send($0) }
     }
 
     private func send(_ request: URLRequest) throws -> (Data, URLResponse) {
@@ -28,18 +28,18 @@ private actor Stub {
     }
 }
 
-final class GrokClientTests: XCTestCase {
+final class DemoAIClientTests: XCTestCase {
     func testSnapshotRequiresDemoEvenWithAnActiveWatch() {
         var diary = DemoDiary.make()
         diary.demoDay = nil
-        XCTAssertNil(GrokSnapshot(diary: diary))
-        XCTAssertNil(GrokSnapshot(diary: Diary()))
+        XCTAssertNil(DemoAISnapshot(diary: diary))
+        XCTAssertNil(DemoAISnapshot(diary: Diary()))
     }
 
     func testDemoSnapshotIncludesOnlySummaryFieldsAndConfirmedTimes() throws {
         var diary = DemoDiary.make()
         diary.notes = "never sent"
-        let snapshot = try XCTUnwrap(GrokSnapshot(diary: diary))
+        let snapshot = try XCTUnwrap(DemoAISnapshot(diary: diary))
         let data = try JSONEncoder().encode(snapshot)
         let object = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
         XCTAssertEqual(Set(object.keys), ["status", "first", "second", "pending", "mornings", "today", "yesterday"])
@@ -62,7 +62,7 @@ final class GrokClientTests: XCTestCase {
         for excluded in [diary.notes, DemoDiary.photoID, DemoDiary.oats.name, "current-0", "One jar"] {
             XCTAssertFalse(String(decoding: data, as: UTF8.self).contains(excluded))
         }
-        XCTAssertEqual(try JSONDecoder().decode(GrokSnapshot.self, from: data), snapshot)
+        XCTAssertEqual(try JSONDecoder().decode(DemoAISnapshot.self, from: data), snapshot)
     }
 
     func testSnapshotBoundsAndOrdersFrozenMornings() throws {
@@ -73,28 +73,28 @@ final class GrokClientTests: XCTestCase {
             Morning(id: String($0), time: day.shifted(days: $0), workout: nil, outcome: .timeUnknown)
         }
         diary.watch?.setStatus(.paused, report: Comparison(mornings: mornings))
-        let snapshot = try XCTUnwrap(GrokSnapshot(diary: diary))
+        let snapshot = try XCTUnwrap(DemoAISnapshot(diary: diary))
         XCTAssertEqual(snapshot.status, "paused")
         XCTAssertEqual(snapshot.mornings.map(\.day), Array((-13...0).reversed()))
         diary.watch?.frozen = Comparison(mornings: Array(mornings.prefix(2)))
-        XCTAssertEqual(GrokSnapshot(diary: diary)?.mornings.map(\.day), [-365])
+        XCTAssertEqual(DemoAISnapshot(diary: diary)?.mornings.map(\.day), [-365])
     }
 
     func testOriginAndTokenValidation() {
         for address in ["http://demo.invalid", "ftp://localhost", "https:///v1", endpoint + "/v1",
                         endpoint + "?token=x", endpoint + "#fragment", "https://user:pass@demo.invalid",
                         "https://demo.invalid:65536", "http://localhost.example.invalid"] {
-            XCTAssertThrowsError(try GrokClient(endpoint: address, token: token))
+            XCTAssertThrowsError(try DemoAIClient(endpoint: address, token: token))
         }
         for value in ["abcdefghijk", String(repeating: "a", count: 161), token + " ", token + "\r\n", token + "/"] {
-            XCTAssertThrowsError(try GrokClient(endpoint: endpoint, token: value))
+            XCTAssertThrowsError(try DemoAIClient(endpoint: endpoint, token: value))
         }
         for host in ["localhost", "127.0.0.1", "[::1]"] {
             let address = "http://\(host):8080"
             #if targetEnvironment(simulator)
-            XCTAssertNoThrow(try GrokClient(endpoint: address, token: token))
+            XCTAssertNoThrow(try DemoAIClient(endpoint: address, token: token))
             #else
-            XCTAssertThrowsError(try GrokClient(endpoint: address, token: token))
+            XCTAssertThrowsError(try DemoAIClient(endpoint: address, token: token))
             #endif
         }
     }
@@ -108,10 +108,10 @@ final class GrokClientTests: XCTestCase {
             (204, "")
         ])
         let client = try stub.client()
-        let snapshot = try XCTUnwrap(GrokSnapshot(diary: DemoDiary.make()))
+        let snapshot = try XCTUnwrap(DemoAISnapshot(diary: DemoDiary.make()))
         let id = UUID()
         let provider = try await client.connect()
-        let reply = try await client.chat(message: "Hi", history: [GrokTurn(role: "user", content: "Demo")],
+        let reply = try await client.chat(message: "Hi", history: [DemoAITurn(role: "user", content: "Demo")],
                                           snapshot: snapshot)
         let start = try await client.startReview(id: id, snapshot: snapshot)
         let result = try await client.review(id: id)
@@ -140,7 +140,7 @@ final class GrokClientTests: XCTestCase {
             let json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
             XCTAssertEqual(json["mode"] as? String, "demo")
             let summary = try JSONSerialization.data(withJSONObject: XCTUnwrap(json["snapshot"]))
-            XCTAssertEqual(try JSONDecoder().decode(GrokSnapshot.self, from: summary), snapshot)
+            XCTAssertEqual(try JSONDecoder().decode(DemoAISnapshot.self, from: summary), snapshot)
             if request.url?.lastPathComponent == "chat" {
                 XCTAssertEqual(Set(json.keys), ["mode", "message", "history", "snapshot"])
                 XCTAssertEqual(json["message"] as? String, "Hi")
@@ -157,12 +157,12 @@ final class GrokClientTests: XCTestCase {
         let stub = Stub([(503, "internal detail"), (307, valid), (200, "internal detail"),
                          (200, valid + String(repeating: " ", count: 65_536))])
         let client = try stub.client()
-        for expected in [GrokClientError.providerUnavailable, .invalidResponse, .invalidResponse, .invalidResponse] {
+        for expected in [DemoAIClientError.providerUnavailable, .invalidResponse, .invalidResponse, .invalidResponse] {
             do {
                 _ = try await client.connect()
                 XCTFail("Expected failure")
             } catch {
-                XCTAssertEqual(error as? GrokClientError, expected)
+                XCTAssertEqual(error as? DemoAIClientError, expected)
                 XCTAssertFalse(error.localizedDescription.contains("internal detail"))
             }
         }

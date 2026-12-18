@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { chat } from '../grok.mjs'
+import { chat } from '../chat.mjs'
 
 const pending = {
   day: 0, outcome: 'Check meal time', mealTime: null, workoutStart: '08:00', workoutEnd: '09:00',
@@ -19,7 +19,7 @@ const snapshot = {
   ],
 }
 const options = { message: 'What about today?', snapshot, apiKey: 'mock-key' }
-const unavailable = { message: 'Grok unavailable' }
+const unavailable = { message: 'Chat unavailable' }
 const call = (name, id = name, args = '{}') => ({ type: 'function_call', name, call_id: id, arguments: args })
 const answer = (reply, action = 'none') => ({
   type: 'message', role: 'assistant',
@@ -34,6 +34,15 @@ function provider(...turns) {
   }
   return { requests, fetchImpl }
 }
+
+test('OpenAI uses the same restricted tools with accurate attribution', async () => {
+  const { requests, fetchImpl } = provider([call('read_demo_diary')], [answer('Demo', 'breakfastToday')])
+  const reply = await chat({ ...options, provider: 'openai', fetchImpl })
+  assert.equal(reply.provider, 'openai')
+  assert.deepEqual(reply.tools, ['read_demo_diary'])
+  assert.ok(requests.every(r => r.url === 'https://api.openai.com/v1/responses' &&
+    r.body.store === false && r.body.model === 'gpt-5.4-mini'))
+})
 
 test('stateless parallel calls replay original items, match IDs and expose only requested demo facts', async () => {
   const history = [{ role: 'user', content: 'Yesterday?' }, { role: 'assistant', content: 'Demo breakfast.' }]

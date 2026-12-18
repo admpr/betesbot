@@ -1,7 +1,7 @@
 import { createServer } from 'node:http'
 import { timingSafeEqual } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
-import { chat } from './grok.mjs'
+import { chat } from './chat.mjs'
 import { handleMCP, triggerBot } from './bot.mjs'
 import { isID, parseChat, parseReview } from './schema.mjs'
 
@@ -39,9 +39,14 @@ async function json(req) {
 }
 
 export function createDemoServer({ env = process.env, ask = chat, trigger = triggerBot, now = Date.now } = {}) {
-  const { DEMO_TOKEN: phone, MCP_TOKEN: connector, XAI_API_KEY: apiKey, GROK_MODEL: model,
+  const { DEMO_TOKEN: phone, MCP_TOKEN: connector,
     GROK_BOT_WEBHOOK_URL: url, GROK_BOT_WEBHOOK_KEY: key } = env
-  const keys = [phone, connector, apiKey, key].filter(Boolean)
+  // Provider choice belongs to the operator. Never replay a question to another service on failure.
+  const provider = env.CHAT_PROVIDER || (env.XAI_API_KEY ? 'grok' : env.OPENAI_API_KEY ? 'openai' : 'local')
+  if (!['openai', 'grok', 'local'].includes(provider)) throw new Error('Unknown chat provider')
+  const apiKey = provider === 'openai' ? env.OPENAI_API_KEY : provider === 'grok' ? env.XAI_API_KEY : null
+  const model = provider === 'openai' ? env.OPENAI_MODEL : env.GROK_MODEL
+  const keys = [phone, connector, env.XAI_API_KEY, env.OPENAI_API_KEY, key].filter(Boolean)
   if (!validKey(phone) || (connector && !validKey(connector)) || new Set(keys).size !== keys.length) {
     throw new Error('Provide separate, strong demo credentials')
   }
@@ -92,7 +97,7 @@ export function createDemoServer({ env = process.env, ask = chat, trigger = trig
       return send(res, status, body)
     }
     if (method === 'GET' && path === '/v1/status') {
-      return send(res, 200, { provider: apiKey ? 'grok' : 'local', bot })
+      return send(res, 200, { provider: apiKey ? provider : 'local', bot })
     }
     if (method === 'POST' && path === '/v1/chat') {
       const input = parseChat(await json(req))
@@ -102,7 +107,7 @@ export function createDemoServer({ env = process.env, ask = chat, trigger = trig
       const controller = new AbortController()
       res.once('close', () => controller.abort())
       try {
-        const reply = await ask({ ...input, apiKey, model, signal: controller.signal })
+        const reply = await ask({ ...input, apiKey, provider, model, signal: controller.signal })
         return send(res, 200, reply)
       } catch {
         return send(res, 503)

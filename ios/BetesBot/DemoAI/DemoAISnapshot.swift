@@ -1,7 +1,7 @@
 import Foundation
 
 /// Only the demo comparison and two local day counts can enter a backend request.
-struct GrokSnapshot: Codable, Equatable, Sendable {
+struct DemoAISnapshot: Codable, Equatable, Sendable {
     struct Counts: Codable, Equatable, Sendable {
         let entries: Int
         let readings: Int

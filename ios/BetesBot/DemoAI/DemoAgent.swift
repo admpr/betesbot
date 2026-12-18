@@ -18,9 +18,11 @@ final class DemoAgent {
         }
     }
 
-    private(set) var client: GrokClient?
+    private(set) var client: DemoAIClient?
     private(set) var session = UUID()
-    private(set) var chatEnabled = false
+    private(set) var provider = "local"
+    var chatEnabled: Bool { provider != "local" }
+    var chatName: String { provider == "openai" ? "OpenAI" : provider == "grok" ? "Grok" : "Local" }
     private(set) var botEnabled = false
     private(set) var state = ReviewState.idle
     private(set) var host = ""
@@ -28,16 +30,16 @@ final class DemoAgent {
     private var task: Task<Void, Never>?
 
     var summary: String {
-        let chat = chatEnabled ? "Grok chat" : "Local chat"
+        let chat = chatName + " chat"
         return botEnabled ? chat + " · " + state.label : chat
     }
 
-    func connect(_ client: GrokClient, host: String, diary: Diary, status: GrokClient.Status) {
+    func connect(_ client: DemoAIClient, host: String, diary: Diary, status: DemoAIClient.Status) {
         guard diary.demoDay != nil else { return }
         disconnect()
         self.client = client
         self.host = host
-        chatEnabled = status.provider == "grok"
+        provider = status.provider
         botEnabled = status.bot
         review(diary)
     }
@@ -46,7 +48,7 @@ final class DemoAgent {
         cancelReview()
         client = nil
         host = ""
-        chatEnabled = false
+        provider = "local"
         botEnabled = false
         session = UUID()
     }
@@ -64,14 +66,15 @@ final class DemoAgent {
     func review(_ diary: Diary) {
         cancelReview()
         guard botEnabled, let client, diary.watch?.status == .active,
-              let snapshot = GrokSnapshot(diary: diary) else { return }
+              let snapshot = DemoAISnapshot(diary: diary) else { return }
         let id = UUID()
         reviewID = id
         state = .pending
         task = Task { [weak self] in
             do {
                 var response = try await client.startReview(id: id, snapshot: snapshot)
-                for _ in 0..<40 where response.status == "pending" {
+                for _ in 0..<40 {
+                    if response.status != "pending" { break }
                     try await Task.sleep(for: .seconds(2))
                     response = try await client.review(id: id)
                 }
@@ -79,7 +82,7 @@ final class DemoAgent {
                 guard response.provider == "grok-bot", response.status == "complete",
                       let decision = response.decision.flatMap(ReviewState.init(rawValue:)),
                       decision == .wait || decision == (snapshot.pending ? .ask : .update) else {
-                    throw GrokClientError.invalidResponse
+                    throw DemoAIClientError.invalidResponse
                 }
                 self?.state = decision
             } catch {
@@ -92,10 +95,11 @@ final class DemoAgent {
     }
 }
 
-extension GrokReply {
+extension DemoAIReply {
     func answer(in diary: Diary) throws -> DiaryAnswer {
-        guard diary.demoDay != nil, provider == "grok", !reply.trimmed.isEmpty, reply.count <= 1200 else {
-            throw GrokClientError.invalidResponse
+        guard diary.demoDay != nil, ["grok", "openai"].contains(provider),
+              !reply.trimmed.isEmpty, reply.count <= 1200 else {
+            throw DemoAIClientError.invalidResponse
         }
         // Only attach evidence and destinations that the local diary can construct.
         let intent: AssistantIntent
@@ -108,9 +112,9 @@ extension GrokReply {
         case "explainComparison": intent = .explainComparison
         case "showException": intent = .showException
         case "prepareVisitNote": intent = .prepareVisitNote
-        default: throw GrokClientError.invalidResponse
+        default: throw DemoAIClientError.invalidResponse
         }
-        guard !tools.isEmpty else { throw GrokClientError.invalidResponse }
+        guard !tools.isEmpty else { throw DemoAIClientError.invalidResponse }
         var answer = diary.answer(for: intent)
         answer.text = reply
         return answer

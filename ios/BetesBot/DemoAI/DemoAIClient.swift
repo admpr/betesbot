@@ -1,24 +1,24 @@
 import Foundation
 
-struct GrokTurn: Codable, Sendable {
+struct DemoAITurn: Codable, Sendable {
     let role: String
     let content: String
 }
 
-struct GrokReply: Codable, Sendable {
+struct DemoAIReply: Codable, Sendable {
     let reply: String
     let action: String
     let provider: String
     let tools: [String]
 }
 
-struct GrokReview: Codable, Sendable {
+struct DemoAIReview: Codable, Sendable {
     let status: String
     let decision: String?
     let provider: String
 }
 
-enum GrokClientError: LocalizedError, Equatable, Sendable {
+enum DemoAIClientError: LocalizedError, Equatable, Sendable {
     case invalidConfiguration, rejected, providerUnavailable, unavailable, invalidResponse
 
     var errorDescription: String? {
@@ -32,7 +32,7 @@ enum GrokClientError: LocalizedError, Equatable, Sendable {
     }
 }
 
-struct GrokClient: Sendable {
+struct DemoAIClient: Sendable {
     typealias Transport = @Sendable (URLRequest) async throws -> (Data, URLResponse)
     private let origin: URL
     private let token: String
@@ -53,7 +53,7 @@ struct GrokClient: Sendable {
               parts.path.isEmpty || parts.path == "/",
               !endpoint.hasSuffix(":"), !endpoint.hasSuffix(":/"),
               (1...65535).contains(parts.port ?? 443),
-              let url = parts.url else { throw GrokClientError.invalidConfiguration }
+              let url = parts.url else { throw DemoAIClientError.invalidConfiguration }
         let scheme = parts.scheme?.lowercased()
         var allowed = scheme == "https"
         #if targetEnvironment(simulator)
@@ -61,7 +61,7 @@ struct GrokClient: Sendable {
             allowed = true
         }
         #endif
-        guard allowed else { throw GrokClientError.invalidConfiguration }
+        guard allowed else { throw DemoAIClientError.invalidConfiguration }
         self.origin = url
         self.token = token
         self.transport = transport
@@ -75,31 +75,31 @@ struct GrokClient: Sendable {
     private struct Chat: Encodable {
         let mode = "demo"
         let message: String
-        let history: [GrokTurn]
-        let snapshot: GrokSnapshot
+        let history: [DemoAITurn]
+        let snapshot: DemoAISnapshot
     }
 
     private struct Review: Encodable {
         let mode = "demo"
         let reviewId: UUID
-        let snapshot: GrokSnapshot
+        let snapshot: DemoAISnapshot
     }
 
     func connect() async throws -> Status {
         let status: Status = try await json("GET", "v1/status")
-        guard ["grok", "local"].contains(status.provider) else { throw GrokClientError.invalidResponse }
+        guard ["grok", "openai", "local"].contains(status.provider) else { throw DemoAIClientError.invalidResponse }
         return status
     }
 
-    func chat(message: String, history: [GrokTurn], snapshot: GrokSnapshot) async throws -> GrokReply {
+    func chat(message: String, history: [DemoAITurn], snapshot: DemoAISnapshot) async throws -> DemoAIReply {
         try await json("POST", "v1/chat", body: Chat(message: message, history: history, snapshot: snapshot))
     }
 
-    func startReview(id: UUID, snapshot: GrokSnapshot) async throws -> GrokReview {
+    func startReview(id: UUID, snapshot: DemoAISnapshot) async throws -> DemoAIReview {
         try await json("POST", "v1/reviews", body: Review(reviewId: id, snapshot: snapshot))
     }
 
-    func review(id: UUID) async throws -> GrokReview {
+    func review(id: UUID) async throws -> DemoAIReview {
         try await json("GET", "v1/reviews/\(id.uuidString)")
     }
 
@@ -113,7 +113,7 @@ struct GrokClient: Sendable {
         do {
             return try JSONDecoder().decode(Result.self, from: data)
         } catch {
-            throw GrokClientError.invalidResponse
+            throw DemoAIClientError.invalidResponse
         }
     }
 
@@ -126,7 +126,7 @@ struct GrokClient: Sendable {
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         if let body {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            guard let data = try? JSONEncoder().encode(body) else { throw GrokClientError.invalidConfiguration }
+            guard let data = try? JSONEncoder().encode(body) else { throw DemoAIClientError.invalidConfiguration }
             request.httpBody = data
         }
 
@@ -138,21 +138,21 @@ struct GrokClient: Sendable {
             try Task.checkCancellation()
         } catch {
             if Task.isCancelled || error is CancellationError { throw CancellationError() }
-            throw GrokClientError.unavailable
+            throw DemoAIClientError.unavailable
         }
         guard let http = response as? HTTPURLResponse, http.url == url else {
-            throw GrokClientError.invalidResponse
+            throw DemoAIClientError.invalidResponse
         }
         switch http.statusCode {
-        case 401, 403: throw GrokClientError.rejected
-        case 503: throw GrokClientError.providerUnavailable
-        case 500...599: throw GrokClientError.unavailable
+        case 401, 403: throw DemoAIClientError.rejected
+        case 503: throw DemoAIClientError.providerUnavailable
+        case 500...599: throw DemoAIClientError.unavailable
         case 200...299:
             guard data.count <= 65_536, method != "DELETE" || http.statusCode == 204 else {
-                throw GrokClientError.invalidResponse
+                throw DemoAIClientError.invalidResponse
             }
             return data
-        default: throw GrokClientError.invalidResponse
+        default: throw DemoAIClientError.invalidResponse
         }
     }
 }

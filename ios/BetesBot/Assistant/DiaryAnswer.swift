@@ -24,7 +24,8 @@ struct Exchange: Identifiable {
     let prompt: String
     let response: DiaryAnswer
     let usedModel: Bool
-    var grokSession: UUID?
+    var cloudSession: UUID?
+    var providerName: String?
     var localFallback = false
 }
 
