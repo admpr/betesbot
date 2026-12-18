@@ -7,9 +7,11 @@
 BetesBot is an iPhone diary for people with type 1 diabetes. It brings meals, workouts and glucose history together. When the time a person ate could change a comparison, the assistant asks. Every answer can be traced back to the original records.
 
 <p>
-  <img src="docs/images/diary.jpg" width="32%" alt="Diary showing glucose history, a breakfast saved at 09:30 and a workout at 08:00">
-  <img src="docs/images/check-in.jpg" width="32%" alt="The breakfast time selected for review, fifteen minutes before training">
-  <img src="docs/images/comparison.jpg" width="32%" alt="The selected two-hour interval on the original trace and matching group medians">
+  <img src="docs/images/01-Diary.png" width="19%" alt="Diary showing glucose history, a breakfast saved at 09:30, a workout at 08:00 and the question: Did you eat before or after the gym?">
+  <img src="docs/images/02-Quick-Entry.png" width="19%" alt="Quick entry open over the diary with buttons for insulin, meal, workout and carbohydrates">
+  <img src="docs/images/03-Assistant-Exception.png" width="19%" alt="Assistant in local mode explaining that a breakfast-first morning rose by +2.0 mmol/L, above the other group's median of +1.4">
+  <img src="docs/images/04-Breakfast-Evidence.png" width="19%" alt="Diary entry for overnight oats at 07:45 with the two-hour interval on the original trace, from 5.5 to 7.5 mmol/L">
+  <img src="docs/images/05-Training-Comparison.png" width="19%" alt="Insights comparing median changes: breakfast first +0.8 and workout first +1.4 mmol/L, with 6 mornings included and 1 left out">
 </p>
 
 ## Try it in a minute
