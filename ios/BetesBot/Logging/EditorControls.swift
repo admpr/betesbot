@@ -111,6 +111,10 @@ struct MemoField: View {
 
 extension AppModel {
     var logTime: Date {
+        // The fictional diary has its own clock. Start new drafts at the last event in the replay.
+        if let anchor = diary.demoDay, Calendar.current.isDate(day, inSameDayAs: anchor) {
+            return diary.hasDemoTrace ? anchor.at(12) : anchor.at(9, 30)
+        }
         let now = Date.now
         if Calendar.current.isDate(day, inSameDayAs: now) { return now }
         return day.at(Calendar.current.component(.hour, from: now), Calendar.current.component(.minute, from: now))

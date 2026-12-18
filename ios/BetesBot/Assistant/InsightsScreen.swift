@@ -24,7 +24,7 @@ struct InsightsScreen: View {
                     ComparisonCard(report: report, previous: watch.previous)
                     if let pending = model.diary.pendingMorning {
                         PromptCard(eyebrow: "Check \(pending.time.shortDay)", title: "When did you start breakfast?") {
-                            model.open(.timing(pending.id))
+                            model.openTiming(pending.id)
                         }
                     }
                     VStack(spacing: 0) {
@@ -144,7 +144,8 @@ extension Diary {
 struct WatchScreen: View {
     @Environment(AppModel.self) private var model
     @State private var recipeID = ""
-    @State private var servings = 1.0
+    @State private var portion = "1"
+    private var servings: Double? { portion.diaryNumber.flatMap { $0 > 0 ? $0 : nil } }
     @State private var stopRequested = false
 
     var body: some View {
@@ -182,18 +183,29 @@ struct WatchScreen: View {
                         if recipeID.isEmpty { Text("Select").tag("") }
                         ForEach(model.diary.recipes) { recipe in Text(recipe.name).tag(recipe.id) }
                     }.pickerStyle(.menu).frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityIdentifier("followRecipe")
+                    .onChange(of: recipeID) { _, value in
+                        let watch = model.diary.watch
+                        let saved = model.diary.recipes.first { $0.id == value }?.amount
+                        portion = ((watch?.recipeID == value ? watch?.servings : nil) ?? saved ?? 1).compact
+                    }
                     Hairline()
                     let unit = model.diary.recipes.first { $0.id == recipeID }?.unit ?? "serving"
-                    Stepper("Portion · \(servings.compact) \(unit)\(servings == 1 || unit == "g" ? "" : "s")",
-                            value: $servings, in: 0.25...20, step: 0.25)
+                    TextRow(title: "Portion", placeholder: "Amount", text: $portion, number: true,
+                            suffix: unit, identifier: "followPortion")
+                    if servings == nil {
+                        Text("Use the amount in your meal entry, greater than zero.")
+                            .font(.footnote).foregroundStyle(Paint.orange)
+                    }
                 }.font(.rounded(.body)).surface()
                 if model.diary.watch?.recipeID != recipeID || model.diary.watch?.servings != servings {
                     Button(model.diary.watch == nil ? "Follow this question" : "Replace saved question") {
-                        guard !recipeID.isEmpty else { return }
+                        guard !recipeID.isEmpty, let servings else { return }
                         if model.change(nil, { diary in diary.watch = BreakfastWatch(recipeID: recipeID, servings: servings) }) {
                             model.show(.insights)
                         }
-                    }.buttonStyle(ActionStyle()).disabled(recipeID.isEmpty)
+                    }.buttonStyle(ActionStyle()).disabled(recipeID.isEmpty || servings == nil)
+                        .accessibilityIdentifier("confirmWatch")
                 }
             }
             Footnote("I check again when your diary changes. Pausing freezes the comparison. Stopping closes pending requests and keeps your saved result.", icon: "lock")
@@ -201,7 +213,7 @@ struct WatchScreen: View {
         .sheetTitle("Follow a question")
         .onAppear {
             recipeID = model.diary.watch?.recipeID ?? model.diary.recipes.first?.id ?? ""
-            servings = model.diary.watch?.servings ?? 1
+            portion = (model.diary.watch?.servings ?? model.diary.recipes.first?.amount ?? 1).compact
         }
         .confirmationDialog("Stop following this breakfast?", isPresented: $stopRequested, titleVisibility: .visible) {
             Button("Stop following", role: .destructive) { setStatus(.stopped) }

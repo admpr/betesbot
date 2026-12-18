@@ -18,6 +18,16 @@ struct BreakfastWatch: Codable, Equatable {
     }
 }
 
+/// A pending answer belongs to one run and to the exact versions of both records.
+struct TimingRequest: Hashable {
+    let id: String
+    let run: UUID
+    let mealRevision: Int
+    let workout: String
+    let workoutRevision: Int
+    let isCorrection: Bool
+}
+
 struct Morning: Codable, Equatable, Identifiable {
     enum Outcome: String, Codable {
         case breakfastFirst = "Breakfast first"
@@ -95,10 +105,11 @@ extension Diary {
 
     func analyze(_ watch: BreakfastWatch, calendar: Calendar = .current) -> Comparison {
         let all = visibleEntries
-        let breakfasts = all.filter { $0.meal?.recipeID == watch.recipeID && $0.meal?.period == .breakfast }
+        let allBreakfasts = all.filter { $0.meal?.period == .breakfast }
+        let breakfasts = allBreakfasts.filter { $0.meal?.recipeID == watch.recipeID }
         let workouts = all.filter { $0.workoutEnd != nil && calendar.component(.hour, from: $0.time) < 12 }
         let glucose = Dictionary(grouping: readings) { calendar.startOfDay(for: $0.time) }
-        let groups = Dictionary(grouping: breakfasts) { calendar.startOfDay(for: $0.time) }
+        let groups = Dictionary(grouping: allBreakfasts) { calendar.startOfDay(for: $0.time) }
         let sessions = Dictionary(grouping: workouts) { calendar.startOfDay(for: $0.time) }
         let results = breakfasts.sorted { $0.time > $1.time }.map { entry -> Morning in
             let day = calendar.startOfDay(for: entry.time)
@@ -132,13 +143,24 @@ extension Diary {
         return Comparison(mornings: results)
     }
 
-    @discardableResult
-    mutating func answer(morning id: String, run: UUID, time: Date?) -> Bool {
-        guard let watch, watch.status == .active, watch.id == run,
+    func timingRequest(for id: String, correction: Bool = false) -> TimingRequest? {
+        guard let watch, watch.status == .active,
               let morning = comparison.mornings.first(where: { $0.id == id }),
-              let entry = entry(id), entry.meal != nil,
-              time.map({ Calendar.current.isDate($0, inSameDayAs: morning.time) }) ?? true else { return false }
-        setMealTime(id, to: time)
+              let workout = morning.workout, let meal = entry(id),
+              correction || morning.outcome == .timeNeeded else { return nil }
+        return TimingRequest(id: id, run: watch.id, mealRevision: meal.history.count,
+                             workout: workout.id, workoutRevision: workout.history.count, isCorrection: correction)
+    }
+
+    func canAnswer(_ request: TimingRequest) -> Bool {
+        timingRequest(for: request.id, correction: request.isCorrection) == request
+    }
+
+    @discardableResult
+    mutating func answer(_ request: TimingRequest, time: Date?) -> Bool {
+        guard canAnswer(request), let entry = entry(request.id),
+              time.map({ Calendar.current.isDate($0, inSameDayAs: entry.time) }) ?? true else { return false }
+        setMealTime(request.id, to: time)
         return true
     }
 }
@@ -148,13 +170,16 @@ extension Array where Element == Reading {
     func window(at start: Date) -> (Reading, Reading)? {
         let end = start.offset(minutes: 120)
         func nearest(_ time: Date) -> Reading? {
-            guard let sample = self.min(by: {
-                abs($0.time.timeIntervalSince(time)) < abs($1.time.timeIntervalSince(time))
-            }), abs(sample.time.timeIntervalSince(time)) <= 7.5 * 60 else { return nil }
+            guard let sample = self.min(by: { a, b in
+                let left = abs(a.time.timeIntervalSince(time)), right = abs(b.time.timeIntervalSince(time))
+                if left == right { return a.time == b.time ? a.id < b.id : a.time < b.time }
+                return left < right
+            }), abs(sample.time.timeIntervalSince(time)) <= 7.5 * 60,
+            !contains(where: { $0.time == sample.time && $0.mmol != sample.mmol }) else { return nil }
             return sample
         }
         guard let a = nearest(start), let b = nearest(end) else { return nil }
-        let between = filter { $0.time >= a.time && $0.time <= b.time }
+        let between = filter { $0.time >= a.time && $0.time <= b.time }.sorted { $0.time < $1.time }
         guard !zip(between, between.dropFirst()).contains(where: { $1.time.timeIntervalSince($0.time) > 20 * 60 }) else {
             return nil
         }

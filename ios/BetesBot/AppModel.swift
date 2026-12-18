@@ -18,7 +18,7 @@ enum Page: Hashable, Identifiable {
     case edit(LogKind, String?), photo, sources, match(String, String)
     case reminders, recipes, useRecipe(String)
     case check(String), checkInjection(String), prepareNote
-    case record(String), timing(String)
+    case record(String), timing(TimingRequest)
     var id: Self { self }
 }
 
@@ -65,6 +65,11 @@ final class AppModel {
         } else {
             path.append(route)
         }
+    }
+
+    func openTiming(_ id: String, correction: Bool = false) {
+        guard let request = diary.timingRequest(for: id, correction: correction) else { return }
+        open(.timing(request))
     }
 
     func close() {

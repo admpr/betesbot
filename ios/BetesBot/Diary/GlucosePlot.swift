@@ -70,7 +70,8 @@ struct GlucosePlot: View {
         var dates: [Date] = []
         return entries.sorted { $0.time < $1.time }.filter { entry in
             switch entry.details {
-            case .workout, .injection, .meal: break
+            case .workout, .injection: break
+            case .meal(let meal): if meal.timing == .unknown { return false }
             default: return false
             }
             guard (window.start...window.end).contains(entry.time), !dates.contains(where: {
@@ -233,7 +234,7 @@ private struct EventPin: View {
                 .offset(y: offset / 2)
             Circle().fill(entry.details.color).frame(width: 8, height: 8)
                 .overlay(Circle().stroke(.white, lineWidth: 1.5))
-            Image(systemName: entry.details.symbol)
+            Image(systemName: entry.meal?.timing == .recorded ? "clock.badge.questionmark" : entry.details.symbol)
                 .font(.system(size: 12, weight: .bold)).foregroundStyle(entry.details.color)
                 .frame(width: 27, height: 27).background(entry.details.fill, in: Circle())
                 .overlay(Circle().stroke(Paint.paper, lineWidth: 1.5))

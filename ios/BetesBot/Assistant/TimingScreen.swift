@@ -4,8 +4,10 @@ struct TimingScreen: View {
     private enum Answer: Equatable { case before, after, custom, unknown }
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reducedMotion
-    let id: String
-    @State private var run: UUID?
+    let request: TimingRequest
+    private var id: String { request.id }
+    @State private var revision: TimingRequest?
+    @State private var loaded = false
     @State private var choice: Answer?
     @State private var customTime = Date()
     @State private var committed = false
@@ -22,8 +24,12 @@ struct TimingScreen: View {
                let finish = workout.workoutEnd, model.diary.watch?.status == .active {
                 if committed {
                     result(morning: morning)
-                } else {
+                } else if model.diary.canAnswer(revision ?? request) {
                     editor(entry: entry, workout: workout, finish: finish)
+                } else {
+                    ContentUnavailableView("Check-in closed", systemImage: "checkmark.circle",
+                                           description: Text("This breakfast has already been reviewed or the question has changed."))
+                        .pageBackground()
                 }
             } else {
                 ContentUnavailableView("Check-in closed", systemImage: "checkmark.circle",
@@ -33,8 +39,8 @@ struct TimingScreen: View {
         }
         .sheetTitle(committed ? "Comparison updated" : "Breakfast check-in")
         .onAppear {
-            if run == nil {
-                run = model.diary.watch?.id
+            if !loaded {
+                loaded = true
                 customTime = morning?.time ?? model.day.at(8)
             }
         }
@@ -186,12 +192,11 @@ struct TimingScreen: View {
     }
 
     private func confirm(_ time: Date?) {
-        guard let run else { return }
         previous = model.diary.comparison
         let reason = time.map { "Breakfast was confirmed at \($0.clock)." } ?? "The meal time was left unknown."
         var accepted = false
         let saved = model.change(reason) { diary in
-            accepted = diary.answer(morning: id, run: run, time: time)
+            accepted = diary.answer(revision ?? request, time: time)
         }
         if accepted && saved {
             withAnimation(reducedMotion ? nil : .easeInOut(duration: 0.26)) { committed = true }
@@ -228,6 +233,7 @@ struct TimingScreen: View {
                 Button("See all mornings") { model.open(.investigation) }.buttonStyle(ActionStyle())
             }
             Button("Change my answer") {
+                revision = model.diary.timingRequest(for: id, correction: true)
                 choice = nil
                 withAnimation(reducedMotion ? nil : .easeInOut(duration: 0.2)) { committed = false }
             }.buttonStyle(ActionStyle(secondary: true)).accessibilityIdentifier("changeAnswer")

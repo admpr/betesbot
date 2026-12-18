@@ -104,7 +104,7 @@ struct AssistantScreen: View {
             }.frame(maxWidth: .infinity).padding(.vertical, 8)
             if let pending = model.diary.pendingMorning {
                 PromptCard(eyebrow: "One detail missing", title: "Check your breakfast time") {
-                    model.open(.timing(pending.id))
+                    model.openTiming(pending.id)
                 }.accessibilityIdentifier("assistantCheck")
             }
             VStack(spacing: 0) {
@@ -172,7 +172,10 @@ struct AssistantScreen: View {
                 ReadingPair(start: first, finish: last).surface()
             }
             if let report = reply.report { ComparisonCard(report: report) }
-            if let link = reply.link {
+            if case .timing(let request) = reply.page, !model.diary.canAnswer(request) {
+                Label("Check-in closed", systemImage: "checkmark.circle")
+                    .font(.rounded(.subheadline)).foregroundStyle(Paint.dim)
+            } else if let link = reply.link {
                 Button {
                     if let day = reply.showDay { model.day = day; model.show(.diary) }
                     else if let page = reply.page { model.open(page) }

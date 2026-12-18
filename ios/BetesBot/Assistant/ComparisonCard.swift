@@ -149,7 +149,7 @@ struct MorningRows: View {
                 if morning.id != mornings.first?.id { Hairline() }
                 Button {
                     if morning.outcome == .timeNeeded && model.diary.watch?.status == .active {
-                        model.open(.timing(morning.id))
+                        model.openTiming(morning.id)
                     } else { model.open(.record(morning.id)) }
                 } label: {
                     HStack(spacing: 12) {

@@ -21,7 +21,7 @@ struct RecordScreen: View {
                              : "This is when the entry was saved. It might be different from when you ate.",
                              icon: "clock.badge.questionmark")
                     if morning?.outcome == .timeNeeded && diary.watch?.status == .active {
-                        Button("Check breakfast time") { model.open(.timing(id)) }.buttonStyle(ActionStyle())
+                        Button("Check breakfast time") { model.openTiming(id) }.buttonStyle(ActionStyle())
                             .accessibilityIdentifier("checkBreakfast")
                     }
                 }
@@ -135,9 +135,9 @@ struct RecordScreen: View {
                             }) { model.close(); model.toast("Entries unlinked") }
                         }
                     } message: { Text("Both original records will be visible again.") }
-            } else if let other = model.diary.possibleMatch(for: item) {
+            } else if let other = model.diary.possibleMatch(for: item, includeDismissed: true) {
                 Button("Check possible match with \(other.source.name)") { model.open(.match(id, other.id)) }
-                    .font(.rounded(.subheadline))
+                    .font(.rounded(.subheadline)).accessibilityIdentifier("reconsiderMatch")
             }
         }
     }

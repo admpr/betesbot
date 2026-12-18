@@ -91,11 +91,11 @@ extension Diary {
         }
         let workout = activities.isEmpty ? "No workout was recorded." : activities.joined(separator: " ")
         if meal.timing != .confirmed {
-            let pending = pendingMorning?.id == item.id
+            let request = timingRequest(for: item.id)
             let explanation = meal.timing == .unknown ? "The meal time is unknown." : "That’s the save time. I don’t know when you ate."
             return DiaryAnswer("\(name) was saved on \(date)\(nutrition). \(workout) \(explanation)",
-                               link: pending ? "Check meal time" : "Review breakfast",
-                               page: pending ? .timing(item.id) : .record(item.id))
+                               link: request != nil ? "Check meal time" : "Review breakfast",
+                               page: request.map(Page.timing) ?? .record(item.id))
         }
         let info = "\(name) on \(date)\(nutrition). \(workout)"
         guard let (start, end) = readings(on: day).window(at: item.time) else {

@@ -1,5 +1,9 @@
 import SwiftUI
 
+extension Diary {
+    var hasDemoTrace: Bool { sensor.contains { $0.id == "current-360" } }
+}
+
 enum DemoStep {
     case photo, link, workout, readings, answer, review
 
@@ -7,7 +11,7 @@ enum DemoStep {
         if diary.entry(DemoDiary.photoID) == nil { self = .photo }
         else if let meal = diary.entry(DemoDiary.photoID), diary.possibleMatch(for: meal) != nil { self = .link }
         else if diary.entry(DemoDiary.workoutID) == nil { self = .workout }
-        else if diary.readings(on: diary.demoDay ?? .now).isEmpty { self = .readings }
+        else if !diary.hasDemoTrace { self = .readings }
         else if diary.pendingMorning?.id == DemoDiary.photoID { self = .answer }
         else { self = .review }
     }
@@ -63,7 +67,7 @@ struct DemoScreen: View {
                     status("Photo reviewed", complete: step != .photo)
                     status("Food entry reviewed", complete: step != .photo && step != .link)
                     status("Workout · 08:00 – 09:00", complete: model.diary.entry(DemoDiary.workoutID) != nil)
-                    status("Glucose · 06:00 – 12:00", complete: !model.diary.readings(on: model.diary.demoDay ?? .now).isEmpty)
+                    status("Glucose · 06:00 – 12:00", complete: model.diary.hasDemoTrace)
                     status("Breakfast reviewed", complete: step == .review)
                     Button(step.actionTitle) { advance() }.buttonStyle(ActionStyle())
                         .padding(.top, 4)
@@ -79,7 +83,7 @@ struct DemoScreen: View {
                 }
                 if step == .review, model.diary.watch?.status == .active,
                    model.diary.comparison.mornings.contains(where: { $0.id == DemoDiary.photoID }) {
-                    Button("Try another answer") { model.open(.timing(DemoDiary.photoID)) }
+                    Button("Try another answer") { model.openTiming(DemoDiary.photoID, correction: true) }
                         .buttonStyle(ActionStyle(secondary: true))
                 }
                 VStack(spacing: 0) {
@@ -128,7 +132,7 @@ struct DemoScreen: View {
                 model.show(.diary)
                 model.toast("Glucose history added")
             }
-        case .answer: model.open(.timing(DemoDiary.photoID))
+        case .answer: model.openTiming(DemoDiary.photoID)
         case .review: model.open(.investigation)
         }
     }

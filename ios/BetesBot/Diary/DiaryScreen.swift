@@ -126,7 +126,7 @@ struct GlucoseCard: View {
                 }
                 Text(emptyMessage).font(.subheadline).foregroundStyle(Paint.dim)
                 if !model.isDemo {
-                    Button("Connect data sources") { model.open(.settings) }.buttonStyle(ActionStyle(secondary: true))
+                    Button("Connect data sources") { model.open(.sources) }.buttonStyle(ActionStyle(secondary: true))
                 }
             }
         }
@@ -188,10 +188,10 @@ struct DiaryPrompt: View {
         let diary = model.diary
         if let pending = diary.pendingMorning, Calendar.current.isDate(pending.time, inSameDayAs: model.day) {
             PromptCard(eyebrow: "Breakfast check-in", title: "Did you eat before or after the gym?",
-                       action: { model.open(.timing(pending.id)) })
+                       action: { model.openTiming(pending.id) })
                 .accessibilityIdentifier("breakfastCheck")
         } else if model.isDemo, let day = diary.demoDay, Calendar.current.isDate(day, inSameDayAs: model.day),
-                  diary.entry(DemoDiary.photoID) == nil || diary.entry(DemoDiary.workoutID) == nil || diary.readings(on: day).isEmpty {
+                  diary.entry(DemoDiary.photoID) == nil || diary.entry(DemoDiary.workoutID) == nil || !diary.hasDemoTrace {
             let step = DemoStep(diary)
             if step != .link {
                 PromptCard(eyebrow: "Breakfast demo", title: step.prompt,
@@ -199,7 +199,8 @@ struct DiaryPrompt: View {
                     .accessibilityIdentifier("demoPrompt")
             }
         } else if let watch = diary.watch, watch.status == .active,
-                  let morning = diary.comparison.mornings.first(where: { Calendar.current.isDate($0.time, inSameDayAs: model.day) }) {
+                  let morning = diary.comparison.mornings.first(where: { Calendar.current.isDate($0.time, inSameDayAs: model.day) }),
+                  morning.outcome != .timeUnknown {
             PromptCard(eyebrow: "Gym breakfasts", title: resultText(morning), action: { model.open(.investigation) })
         }
     }
