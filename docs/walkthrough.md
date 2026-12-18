@@ -4,7 +4,7 @@ Use **Demo** for the entire presentation. All examples below are fictional. The 
 
 ## Begin with the photo
 
-1. Tap **Demo → Start from the photo → Reset demo**. This resets only fictional records. The entry at 09:30 is already in the food log.
+1. Tap **Settings → Demo controls → Start from the photo → Reset demo**. This resets only fictional records. The entry at 09:30 is already in the food log.
 2. Tap **Review breakfast photo**. The image shows two jars. Choose **One jar** and **Confirm one meal**. The other jar is for tomorrow. The 48 g comes from the saved recipe and the matching food entry.
 3. Review both records, then choose **Link as one meal**. Open the linked meal at any time to inspect the two sources or undo the match.
 4. Tap **Add 08:00 workout**. The app waits for glucose history. Tap **Import glucose history** and the breakfast question appears.
@@ -32,7 +32,7 @@ Pick **Other time** to enter a different time or type a phrase such as “15 min
 
 - Open a median to see the sorted changes. The first six changes are +0.4, +0.8 and +2.0 for breakfast first, and +0.6, +1.4 and +1.8 for workout first. The difference is descriptive. These records cannot establish causation.
 - Tap **Review visit note**. The draft uses the current comparison and identifies excluded mornings. Edit it or add a question. **Save draft** keeps it on the phone.
-- Tap **Demo → Sync an eighth morning**. Open **History** in Insights to see why the assistant waited, asked for a time and revised the result.
+- Tap **Settings → Demo controls → Sync an eighth morning**. Open **History** in Insights to see why the assistant waited, asked for a time and revised the result.
 - Before the two medians match, try **Assistant → Show me a morning that doesn’t fit**. Open its record to see why it counted.
 
 <p>
