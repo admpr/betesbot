@@ -20,7 +20,7 @@ struct ComparisonCard: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 17) {
+        VStack(alignment: .leading, spacing: 10) {
             let header = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
                                                  : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
             header {
@@ -28,31 +28,11 @@ struct ComparisonCard: View {
                 if !type.isAccessibilitySize { Spacer() }
                 Text("2 hours · mmol/L").font(.rounded(.footnote, .medium)).foregroundStyle(Paint.dim)
             }
-            group(.breakfastFirst, color: Paint.blue, symbol: "fork.knife")
-            group(.workoutFirst, color: Paint.green, symbol: "dumbbell.fill")
-            Hairline()
-            let legend = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 7))
-                                                 : AnyLayout(HStackLayout(spacing: 5))
-            legend {
-                HStack(spacing: 5) {
-                    Image(systemName: "circle.fill").font(.system(size: 6))
-                    Text("One morning")
-                }
-                if !type.isAccessibilitySize { Spacer(minLength: 4) }
-                HStack(spacing: 5) {
-                    RoundedRectangle(cornerRadius: 2).frame(width: 3, height: 13)
-                    Text("Median")
-                }
-                if let highlight, report.included.contains(where: { $0.id == highlight }) {
-                    if !type.isAccessibilitySize { Spacer(minLength: 4) }
-                    HStack(spacing: 5) {
-                        Image(systemName: "circle.circle.fill").font(.system(size: 11))
-                        Text("New")
-                    }
-                }
+            VStack(spacing: 5) {
+                group(.breakfastFirst, color: Paint.blue, symbol: "fork.knife")
+                Hairline().padding(.leading, 28)
+                group(.workoutFirst, color: Paint.green, symbol: "dumbbell.fill")
             }
-            .font(.rounded(.caption, .medium)).foregroundStyle(Paint.dim)
-            .accessibilityHidden(true)
             if let review {
                 Hairline()
                 Button(action: review) {
@@ -67,7 +47,7 @@ struct ComparisonCard: View {
                     .font(.rounded(.subheadline, .semibold)).foregroundStyle(Paint.tint)
                     .frame(minHeight: 44).contentShape(.rect)
                 }
-                .buttonStyle(TouchStyle()).padding(.vertical, -10)
+                .buttonStyle(TouchStyle()).padding(.vertical, -6)
                 .accessibilityHint("Review the individual mornings")
                 .accessibilityIdentifier("viewEvidence")
             }
@@ -92,33 +72,33 @@ struct ComparisonCard: View {
                     expanded = open ? nil : order
                 }
             } label: {
-                VStack(alignment: .leading, spacing: 8) {
-                    let line = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 5))
-                                                        : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 4))
-                    line {
-                        HStack(alignment: .firstTextBaseline, spacing: 4) {
-                            Image(systemName: symbol).font(.footnote.weight(.semibold)).foregroundStyle(color)
-                            Text(order.rawValue).font(.rounded(.subheadline, .semibold))
-                            Text("(\(count))").font(.rounded(.footnote, .medium)).foregroundStyle(Paint.dim)
-                            if count > 0 {
-                                Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold))
-                                    .rotationEffect(.degrees(open ? 180 : 0)).foregroundStyle(Paint.dim)
-                            }
+                let line = type >= .xxLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 7))
+                                           : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 6))
+                line {
+                    HStack(spacing: 7) {
+                        Image(systemName: symbol).font(.footnote.weight(.semibold))
+                            .foregroundStyle(color).frame(width: 20)
+                        Text(order.rawValue).font(.rounded(.subheadline, .semibold))
+                    }
+                    if type < .xxLarge { Spacer(minLength: 0) }
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        if let old, old != now {
+                            Text(old.change).font(.rounded(.subheadline, .medium)).foregroundStyle(Paint.dim)
+                            Image(systemName: "arrow.right").font(.caption2.weight(.bold)).foregroundStyle(Paint.dim)
                         }
-                        if !type.isAccessibilitySize { Spacer(minLength: 0) }
-                        HStack(alignment: .firstTextBaseline, spacing: 5) {
-                            if let old, old != now {
-                                Text(old.change).font(.rounded(.subheadline, .medium)).foregroundStyle(Paint.dim)
-                                Image(systemName: "arrow.right").font(.caption2.weight(.bold)).foregroundStyle(Paint.dim)
-                            }
-                            Text(now?.change ?? "—")
-                                .font(.rounded(.title3, .bold)).monospacedDigit()
-                                .foregroundStyle(color)
-                                .contentTransition(.numericText())
+                        Text(now?.change ?? "—")
+                            .font(.rounded(.title3, .bold)).monospacedDigit()
+                            .foregroundStyle(Paint.ink)
+                            .contentTransition(.numericText())
+                        if count > 0 {
+                            Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold))
+                                .rotationEffect(.degrees(open ? 180 : 0)).foregroundStyle(Paint.dim)
+                                .frame(width: 15)
                         }
-                    }.minimumScaleFactor(0.82)
-                    distribution(mornings, color: color, now: now, old: old)
+                    }
                 }
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .minimumScaleFactor(0.85)
                 .multilineTextAlignment(.leading).contentShape(.rect)
             }
             .buttonStyle(TouchStyle())
@@ -127,8 +107,12 @@ struct ComparisonCard: View {
             .accessibilityHint(open ? "Hide the calculation" : "Show the individual changes used for this median")
             .accessibilityIdentifier(breakfast ? "median.breakfast" : "median.workout")
             if open, let now, !mornings.isEmpty {
-                calculation(mornings, median: now, color: color)
-                    .transition(.opacity.combined(with: .move(edge: .top)))
+                VStack(alignment: .leading, spacing: 12) {
+                    distribution(mornings, color: color, now: now, old: old)
+                    calculation(mornings, median: now, color: color)
+                }
+                .padding(.bottom, 8)
+                .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }
     }
@@ -137,7 +121,7 @@ struct ComparisonCard: View {
         let middle = mornings.count / 2
         let lower = (mornings.count - 1) / 2
         return VStack(alignment: .leading, spacing: 9) {
-            Text("Smallest to largest change").font(.rounded(.caption, .semibold)).foregroundStyle(Paint.dim)
+            Text("\(mornings.count) \(mornings.count == 1 ? "morning" : "mornings") · smallest to largest change").font(.rounded(.caption, .semibold)).foregroundStyle(Paint.dim)
             ForEach(mornings.indices, id: \.self) { i in
                 let morning = mornings[i]
                 let selected = i == middle || i == lower
@@ -145,6 +129,9 @@ struct ComparisonCard: View {
                                                     : AnyLayout(HStackLayout(spacing: 10))
                 line {
                     Text(morning.time.shortDay).font(.rounded(.footnote, .medium))
+                    if morning.id == highlight {
+                        Text("New").font(.rounded(.caption, .bold)).foregroundStyle(color)
+                    }
                     if !type.isAccessibilitySize { Spacer(minLength: 0) }
                     if let start = morning.start, let end = morning.end {
                         Text("\(start.mmol.oneDecimal) → \(end.mmol.oneDecimal)")

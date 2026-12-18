@@ -86,9 +86,9 @@ struct AssistantScreen: View {
     }
 
     private var welcome: some View {
-        let prompts = model.diary.suggestions().prefix(3)
-        return VStack(spacing: 16) {
-            VStack(spacing: 8) {
+        let prompts = model.diary.suggestions().prefix(2)
+        return VStack(spacing: 28) {
+            VStack(spacing: 14) {
                 ZStack {
                     Circle().fill(.radialGradient(colors: [Paint.sky, Paint.canvas.opacity(0)],
                                                    center: .center, startRadius: 12, endRadius: 83))
@@ -99,15 +99,7 @@ struct AssistantScreen: View {
                 }
                 .frame(height: 108)
                 Text("Ask about your day").font(.rounded(.title, .bold)).tracking(-0.7)
-                Label("Answers stay on this iPhone", systemImage: "lock")
-                    .font(.rounded(.footnote, .medium)).foregroundStyle(Paint.dim)
-            }.frame(maxWidth: .infinity).padding(.vertical, 5)
-            if let pending = model.diary.pendingMorning {
-                PromptCard(eyebrow: "Breakfast · \(pending.time.shortDay)", title: "When did you eat?",
-                           subject: model.diary.entry(pending.id)) {
-                    model.openTiming(pending.id)
-                }.accessibilityIdentifier("assistantCheck")
-            }
+            }.frame(maxWidth: .infinity).padding(.top, 48)
             if prompts.isEmpty {
                 if let recent = [model.diary.entries.map(\.time).max(), model.diary.glucose.latest?.time].compactMap({ $0 }).max() {
                     RowLink(icon: "book.pages", title: "Open \(recent.longDay)", detail: "Most recent records") {
@@ -129,15 +121,13 @@ struct AssistantScreen: View {
     private func starterList(_ prompts: ArraySlice<DiarySuggestion>) -> some View {
         VStack(spacing: 0) {
             ForEach(prompts) { prompt in
-                if prompt != prompts.first { Hairline().padding(.leading, 35) }
+                if prompt != prompts.first { Hairline() }
                 Button { send(prompt.question) } label: {
                     HStack(spacing: 13) {
-                        Image(systemName: prompt.symbol).font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(Paint.tint).frame(width: 24)
                         Text(prompt.question).font(.rounded(.subheadline, .semibold))
                             .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 0)
-                        Image(systemName: "arrow.up.left").font(.caption.weight(.bold)).foregroundStyle(Paint.faint)
+                        Image(systemName: "arrow.up.right").font(.caption.weight(.bold)).foregroundStyle(Paint.faint)
                     }
                     .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
                     .padding(.vertical, 4)

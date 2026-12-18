@@ -90,16 +90,18 @@ struct TopBar: View {
             } else {
                 badge
             }
-            Button { model.open(.settings) } label: {
-                Image(systemName: "slider.horizontal.3")
-                    .font(.system(size: 18, weight: .medium))
-                    .foregroundStyle(Paint.ink)
-                    .frame(width: 40, height: 40)
-                    .background(Paint.paper, in: Circle())
-                    .frame(width: 44, height: 44).contentShape(.rect)
+            if dateButton {
+                Button { model.open(.settings) } label: {
+                    Image(systemName: "slider.horizontal.3")
+                        .font(.system(size: 18, weight: .medium))
+                        .foregroundStyle(Paint.ink)
+                        .frame(width: 40, height: 40)
+                        .background(Paint.paper, in: Circle())
+                        .frame(width: 44, height: 44).contentShape(.rect)
+                }
+                .buttonStyle(TouchStyle())
+                .accessibilityLabel("Settings").accessibilityIdentifier("settings")
             }
-            .buttonStyle(TouchStyle())
-            .accessibilityLabel("Settings").accessibilityIdentifier("settings")
         }
         .padding(.top, 5)
     }
@@ -127,101 +129,29 @@ struct TopBar: View {
     }
 }
 
-struct DayStrip: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.accessibilityReduceMotion) private var reduced
-    @State private var anchor: Date?
-    @Namespace private var selection
-    private let calendar = Calendar.current
-
-    private var days: [Date] {
-        let start = anchor ?? model.day
-        return (-6...0).map { start.shifted(days: $0) }
-    }
-
-    var body: some View {
-        HStack(spacing: 0) {
-            ForEach(days, id: \.self) { date in
-                let selected = calendar.isDate(date, inSameDayAs: model.day)
-                Button {
-                    if anchor == nil { anchor = model.day }
-                    withAnimation(reduced ? nil : .snappy(duration: 0.25)) { model.day = date }
-                } label: {
-                    VStack(spacing: 6) {
-                        Text(date.formatted(.dateTime.weekday(.abbreviated)))
-                            .font(.rounded(.caption, .medium)).lineLimit(1).minimumScaleFactor(0.76)
-                            .foregroundStyle(selected ? Paint.tint : Paint.dim)
-                        Text(date.formatted(.dateTime.day()))
-                            .font(.rounded(.callout, .semibold)).monospacedDigit()
-                            .foregroundStyle(selected ? .white : Paint.ink)
-                            .frame(width: 35, height: 35)
-                            .background {
-                                if selected {
-                                    Circle().fill(Paint.action).matchedGeometryEffect(id: "date", in: selection)
-                                }
-                            }
-                    }
-                    .frame(maxWidth: .infinity, minHeight: 56).contentShape(.rect)
-                }
-                .buttonStyle(TouchStyle())
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(date.longDay)
-                .accessibilityAddTraits(selected ? .isSelected : [])
-                .accessibilityIdentifier("day.\(calendar.component(.day, from: date))")
-            }
-        }
-        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-        .contentShape(.rect)
-        .simultaneousGesture(DragGesture(minimumDistance: 24).onEnded { gesture in
-            let drag = gesture.translation
-            guard abs(drag.width) > max(45, 1.8 * abs(drag.height)) else { return }
-            moveWeek(drag.width > 0 ? -1 : 1)
-        })
-        .accessibilityScrollAction { edge in
-            if edge == .leading { moveWeek(-1) }
-            if edge == .trailing { moveWeek(1) }
-        }
-        .onChange(of: model.day) { _, value in
-            if !days.contains(where: { calendar.isDate($0, inSameDayAs: value) }) { anchor = value }
-        }
-        .sensoryFeedback(.selection, trigger: model.day)
-    }
-
-    private func moveWeek(_ count: Int) {
-        let current = anchor ?? model.day
-        let latest = calendar.startOfDay(for: max(.now, model.diary.demoDay ?? .now))
-        let next = min(calendar.startOfDay(for: current.shifted(days: 7 * count)), latest)
-        guard !calendar.isDate(next, inSameDayAs: current) else { return }
-        let offset = calendar.dateComponents([.day], from: calendar.startOfDay(for: current), to: next).day ?? 0
-        withAnimation(reduced ? nil : .snappy(duration: 0.28)) {
-            anchor = next
-            model.day = model.day.shifted(days: offset)
-        }
-    }
-}
-
 struct DayPicker: View {
     @Environment(AppModel.self) private var model
-    @State private var date = Date()
     private var latest: Date { max(Date.now, model.diary.demoDay ?? .now) }
 
     var body: some View {
         SheetBody {
-            DatePicker("Diary date", selection: $date, in: ...latest, displayedComponents: .date)
+            DatePicker("Diary date", selection: Binding(
+                get: { min(model.day, latest) },
+                set: { date in
+                    model.day = date
+                    model.close()
+                }
+            ), in: ...latest, displayedComponents: .date)
                 .datePickerStyle(.graphical)
                 .surface(padding: 12)
-            Button("Show \(date.longDay)") {
-                model.day = date
-                model.close()
+            if !Calendar.current.isDateInToday(model.day) {
+                Button("Go to today") {
+                    model.day = .now
+                    model.close()
+                }
+                .buttonStyle(ActionStyle(secondary: true))
             }
-            .buttonStyle(ActionStyle())
-            Button("Go to today") {
-                model.day = .now
-                model.close()
-            }
-            .buttonStyle(ActionStyle(secondary: true))
         }
-        .onAppear { date = min(model.day, latest) }
         .sheetTitle("Choose a day")
     }
 }

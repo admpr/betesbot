@@ -44,6 +44,8 @@ struct EntryRow: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var type
     let entry: Entry
+    var showsSource = true
+    var compact = false
 
     var body: some View {
         Button { model.open(.record(entry.id)) } label: {
@@ -61,17 +63,18 @@ struct EntryRow: View {
                         Spacer(minLength: 0)
                         if !type.isAccessibilitySize { entryTime }
                     }
-                    Text(entry.details.amount + " · " + source)
+                    Text(showsSource ? entry.details.amount + " · " + source : entry.details.amount)
                         .font(.subheadline)
                         .foregroundStyle(Paint.dim)
                         .fixedSize(horizontal: false, vertical: true)
                     if type.isAccessibilitySize { entryTime }
                 }
             }
-            .padding(.vertical, 12)
+            .padding(.vertical, compact ? 9 : 12)
             .contentShape(.rect)
         }
         .buttonStyle(TouchStyle())
+        .accessibilityValue(showsSource ? "" : source)
         .accessibilityIdentifier("entry.\(entry.id)")
     }
 

@@ -5,6 +5,7 @@ struct RangeDay: Identifiable {
     let values: [Reading]
     let outliers: [Reading]
     let gaps: [(Date, Date)]
+    let conflicts: Int
     var id: Date { day }
 }
 
@@ -13,26 +14,28 @@ extension Diary {
         guard demoDay != nil, let reviewRange else { return [] }
         let days = Dictionary(grouping: readings) { Calendar.current.startOfDay(for: $0.time) }
         return days.keys.sorted(by: >).compactMap { day in
-            guard let samples = days[day] else { return nil }
+            guard let dayReadings = days[day] else { return nil }
+            let trace = TraceWindow(day: day, samples: dayReadings, hours: 24)
+            let samples = trace.pieces.flatMap { $0 }
             let outside = samples.filter { !reviewRange.contains($0.mmol) }
-            let gaps = TraceWindow(day: day, samples: samples, hours: 24).gaps
-            return RangeDay(day: day, values: samples, outliers: outside, gaps: gaps)
+            return RangeDay(day: day, values: samples, outliers: outside, gaps: trace.gaps, conflicts: trace.conflicts.count)
         }
     }
 
     var rangeNote: String {
         guard let range = reviewRange, demoDay != nil else { return "" }
-        let context = rangeDays.filter { !$0.outliers.isEmpty || !$0.gaps.isEmpty }
+        let context = rangeDays.filter { !$0.outliers.isEmpty || !$0.gaps.isEmpty || $0.conflicts > 0 }
         let examples = context.map { day -> String in
             let count = day.outliers.count
             let gaps = day.gaps.map { "\($0.0.clock)–\($0.1.clock)" }.joined(separator: ", ")
-            let times = day.outliers.prefix(2).map { "\($0.mmol.oneDecimal) at \($0.time.clock)" }
+            let times = day.outliers.prefix(2).map { "\($0.displayValue(in: range)) at \($0.time.clock)" }
             var line = "\(day.day.shortDay): \(count) outside"
             if !times.isEmpty { line += " (\(times.joined(separator: ", ")))" }
             if !gaps.isEmpty { line += ", gaps \(gaps)" }
+            if day.conflicts > 0 { line += ", conflicting timestamps excluded (\(day.conflicts))" }
             return line
         }
-        let label = "Review of available readings against \(range.lowerBound.oneDecimal)–\(range.upperBound.oneDecimal) mmol/L."
+        let label = "Review of available readings against \(range.lowerBound.compact)–\(range.upperBound.compact) mmol/L."
         return ([label] + examples).joined(separator: "\n")
     }
 }
@@ -127,105 +130,5 @@ struct NoteScreen: View {
             .padding(.horizontal, 20).padding(.vertical, 10).background(Paint.canvas)
         }
         .sheetTitle("Visit note")
-    }
-}
-
-struct RangeReviewScreen: View {
-    @Environment(AppModel.self) private var model
-    @State private var low = ""
-    @State private var high = ""
-    @State private var error: String?
-    @FocusState private var editing: Bool
-
-    var body: some View {
-        SheetBody {
-            if model.isDemo {
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("Review a range").font(.rounded(.title, .bold))
-                    Text("Use the fictional person’s agreed range. I’ll flag dates to discuss, without suggesting treatment changes.")
-                        .foregroundStyle(Paint.dim)
-                }
-                VStack(alignment: .leading, spacing: 14) {
-                    HStack {
-                        bound("Lower", value: $low)
-                        bound("Upper", value: $high)
-                        Text("mmol/L").font(.rounded(.subheadline)).foregroundStyle(Paint.dim)
-                    }
-                    if let error { Text(error).font(.footnote).foregroundStyle(Paint.orange) }
-                    Button("Use demo values (\(4.0.oneDecimal)–\(8.0.oneDecimal))") {
-                        low = 4.0.oneDecimal
-                        high = 8.0.oneDecimal
-                        editing = false
-                    }
-                    .font(.rounded(.subheadline)).accessibilityIdentifier("demoRange")
-                    Button("Review readings") { review() }.buttonStyle(ActionStyle())
-                        .accessibilityIdentifier("runReview")
-                }.surface()
-                if let range = model.diary.reviewRange {
-                    let days = model.diary.rangeDays
-                    let count = days.reduce(0) { $0 + $1.outliers.count }
-                    Text("\(count) readings outside \(range.lowerBound.oneDecimal)–\(range.upperBound.oneDecimal) mmol/L")
-                        .font(.rounded(.title3, .bold))
-                    Footnote("Only the periods shown have readings. Other hours weren’t assessed.", icon: "clock")
-                    if count >= 2 {
-                        Button(model.diary.includeRange ? "Review in visit note" : "Add examples to visit note") {
-                            if model.change(nil, { $0.includeRange = true }) { model.open(.notes) }
-                        }.buttonStyle(ActionStyle(secondary: true)).accessibilityIdentifier("rangeToNote")
-                    }
-                    VStack(alignment: .leading, spacing: 12) {
-                        ForEach(days) { day in
-                            VStack(alignment: .leading, spacing: 6) {
-                                HStack {
-                                    Text(day.day.longDay).font(.rounded(.subheadline, .bold))
-                                    Spacer()
-                                    Text("\(day.outliers.count) outside").font(.rounded(.footnote))
-                                }
-                                if let first = day.values.first, let last = day.values.last {
-                                    Text("\(first.time.clock) – \(last.time.clock) · \(day.values.count) readings")
-                                        .font(.footnote).foregroundStyle(Paint.dim)
-                                }
-                                ForEach(day.gaps.indices, id: \.self) { i in
-                                    Text("Gap · \(day.gaps[i].0.clock) – \(day.gaps[i].1.clock)").font(.footnote)
-                                }
-                            }
-                            if day.id != days.last?.id { Hairline() }
-                        }
-                    }.surface()
-                    Button("Turn off range review", role: .destructive) {
-                        model.change { diary in
-                            diary.reviewRange = nil
-                            diary.includeRange = false
-                        }
-                    }.font(.rounded(.body))
-                }
-            }
-        }
-        .onAppear {
-            if let range = model.diary.reviewRange {
-                low = range.lowerBound.oneDecimal
-                high = range.upperBound.oneDecimal
-            }
-        }
-        .sheetTitle("Range review")
-    }
-
-    private func bound(_ name: String, value: Binding<String>) -> some View {
-        TextField(name, text: value).keyboardType(.decimalPad).focused($editing)
-            .padding(.horizontal, 12).frame(height: 44).background(Paint.inset, in: RoundedRectangle(cornerRadius: 13))
-    }
-
-    private func review() {
-        guard let lower = Double(low.replacingOccurrences(of: ",", with: ".")),
-              let upper = Double(high.replacingOccurrences(of: ",", with: ".")),
-              lower.isFinite, upper.isFinite, lower > 0, upper > lower else {
-            error = "Enter two positive numbers, with the smaller one first."
-            return
-        }
-        error = nil
-        editing = false
-        model.change { diary in
-            if diary.reviewRange != lower...upper { diary.includeRange = false }
-            diary.reviewRange = lower...upper
-        }
     }
 }

@@ -15,8 +15,8 @@ struct SettingsScreen: View {
                     }
                 }
                 Text(model.isDemo
-                     ? "Practice with fictional records. Your own diary and imports are kept separate."
-                     : "Stored on this iPhone, separate from the demo. No cloud account or sync.")
+                     ? "Fictional records, separate from your private diary."
+                     : "Stored on this iPhone. No cloud sync.")
                     .font(.subheadline).foregroundStyle(Paint.dim)
                 Button(model.isDemo ? "Open private diary" : "Open demo diary") {
                     model.selectMode(model.isDemo ? .personal : .demo)
@@ -26,13 +26,17 @@ struct SettingsScreen: View {
             }.surface()
             VStack(spacing: 0) {
                 if model.isDemo {
-                    RowLink(icon: "play.circle.fill", title: "Demo controls", detail: "Replay the breakfast story") {
+                    RowLink(icon: "play.circle.fill", title: "Demo controls") {
                         model.open(.demo)
                     }
                 } else {
                     RowLink(icon: "square.and.arrow.down", title: "Data sources", detail: "LibreView and Apple Health") {
                         model.open(.sources)
                     }.accessibilityIdentifier("sources")
+                    Hairline()
+                    RowLink(icon: "paintpalette", title: "Chart colors", color: Paint.violet, fill: Paint.lilac) {
+                        model.open(.range)
+                    }.accessibilityIdentifier("chartColors")
                 }
                 Hairline()
                 RowLink(icon: "bell.badge", title: "Diary reminders",
@@ -45,11 +49,15 @@ struct SettingsScreen: View {
                     model.open(.recipes)
                 }.accessibilityIdentifier("savedMeals")
             }.surface(padding: 15)
-            VStack(alignment: .leading, spacing: 13) {
-                Label("About your records", systemImage: "lock.shield").font(.rounded(.headline, .bold))
-                Text("This diary reviews history. It doesn’t monitor emergencies, predict glucose, give dosing advice or replace Libre alarms.")
-                Text("Corrections apply only here. Deleting the app removes both local diaries. They’re excluded from device backups.")
-            }.font(.subheadline).foregroundStyle(Paint.dim).surface()
+            DisclosureGroup {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("This diary reviews history. It doesn’t monitor emergencies, predict glucose, give dosing advice or replace Libre alarms.")
+                    Text("Corrections apply only here. Deleting the app removes both local diaries. They’re excluded from device backups.")
+                }
+                .padding(.top, 8).font(.subheadline).foregroundStyle(Paint.dim)
+            } label: {
+                Label("About your records", systemImage: "lock.shield").font(.rounded(.subheadline))
+            }.surface()
             if !model.isDemo {
                 Button("Erase private diary", role: .destructive) { deleteRequested = true }
                     .font(.rounded(.subheadline)).frame(minHeight: 44)

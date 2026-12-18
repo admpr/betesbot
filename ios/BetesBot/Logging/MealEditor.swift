@@ -236,7 +236,6 @@ struct MealEditor: View {
             model.open(.match(entry.id, match.id))
         } else {
             model.reveal(entry)
-            model.toast(isNew ? "Meal saved" : "Meal updated")
         }
     }
 }

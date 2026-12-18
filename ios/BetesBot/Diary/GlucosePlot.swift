@@ -105,8 +105,19 @@ struct GlucosePlot: View {
     var entries: [Entry] = []
     var focus: ClosedRange<Date>?
     var height: CGFloat = 142
+    var summary = false
+    var range: ClosedRange<Double>?
     var selected: TraceSelection?
     var onInspect: ((TraceSelection) -> Void)?
+
+    private var grid: [Double] {
+        guard summary, let first = window.ticks.first, let last = window.ticks.last else { return window.ticks }
+        return [first, (first + last) / 2, last]
+    }
+
+    private func ink(_ value: Double) -> Color {
+        range.map { GlucoseZone(value, range: $0).ink } ?? Paint.blue
+    }
 
     var body: some View {
         GeometryReader { proxy in
@@ -114,7 +125,7 @@ struct GlucosePlot: View {
             let x: (Date) -> CGFloat = { window.x($0, width: width) }
             let y: (Double) -> CGFloat = { window.y($0, height: height) }
             ZStack(alignment: .topLeading) {
-                ForEach(window.ticks, id: \.self) { value in
+                ForEach(grid, id: \.self) { value in
                     Text(value.compact)
                         .font(.system(size: 11, weight: .medium, design: .rounded)).monospacedDigit()
                         .foregroundStyle(Paint.faint)
@@ -124,12 +135,19 @@ struct GlucosePlot: View {
                     let bounds = CGRect(x: 0, y: 0, width: width, height: height)
                     context.translateBy(x: 10, y: 0)
                     context.clip(to: Path(bounds.insetBy(dx: -10, dy: -7)))
+                    if let range, !summary, focus == nil {
+                        let band = CGRect(x: 0, y: y(range.upperBound), width: width,
+                                          height: y(range.lowerBound) - y(range.upperBound)).intersection(bounds)
+                        if !band.isNull {
+                            context.fill(Path(band), with: .color(GlucoseZone.within.ink.opacity(0.07)))
+                        }
+                    }
                     if let focus {
                         let rect = CGRect(x: x(focus.lowerBound), y: 0,
                                           width: x(focus.upperBound) - x(focus.lowerBound), height: height)
                         context.fill(Path(roundedRect: rect, cornerRadius: 9), with: .color(Paint.blue.opacity(0.085)))
                     }
-                    for value in window.ticks {
+                    for value in grid {
                         var path = Path()
                         path.move(to: CGPoint(x: 0, y: y(value)))
                         path.addLine(to: CGPoint(x: width, y: y(value)))
@@ -139,7 +157,7 @@ struct GlucosePlot: View {
                         let points = piece.map { CGPoint(x: x($0.time), y: y($0.mmol)) }
                         guard let first = points.first, let last = points.last else { continue }
                         if points.count == 1 {
-                            dot(in: &context, at: first, radius: 2.8)
+                            dot(in: &context, at: first, radius: 2.8, color: ink(piece[0].mmol))
                             continue
                         }
                         let line = Path.glucoseCurve(points)
@@ -147,11 +165,22 @@ struct GlucosePlot: View {
                         area.addLine(to: CGPoint(x: last.x, y: height))
                         area.addLine(to: CGPoint(x: first.x, y: height))
                         area.closeSubpath()
+                        let fill = range == nil ? Paint.blue : Paint.faint
                         context.fill(area, with: .linearGradient(
-                            Gradient(colors: [Paint.blue.opacity(0.25), Paint.blue.opacity(0.08), Paint.blue.opacity(0)]),
+                            Gradient(colors: [fill.opacity(0.21), fill.opacity(0.065), fill.opacity(0)]),
                             startPoint: .zero, endPoint: CGPoint(x: 0, y: height)))
-                        context.stroke(line, with: .color(Paint.blue),
-                                       style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
+                        let style = StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round)
+                        context.stroke(line, with: .color(range == nil ? Paint.blue : GlucoseZone.within.ink), style: style)
+                        if let range {
+                            let upper = min(height + 6, max(-6, y(range.upperBound)))
+                            let lower = min(height + 6, max(-6, y(range.lowerBound)))
+                            var above = context
+                            above.clip(to: Path(CGRect(x: -4, y: -6, width: width + 8, height: upper + 6)))
+                            above.stroke(line, with: .color(GlucoseZone.above.ink), style: style)
+                            var below = context
+                            below.clip(to: Path(CGRect(x: -4, y: lower, width: width + 8, height: height + 6 - lower)))
+                            below.stroke(line, with: .color(GlucoseZone.below.ink), style: style)
+                        }
                     }
                     if let focus {
                         for date in [focus.lowerBound, focus.upperBound] {
@@ -162,9 +191,10 @@ struct GlucosePlot: View {
                         }
                     } else if let last = window.samples.last, !window.conflicts.contains(last.time), selected == nil {
                         let p = CGPoint(x: x(last.time), y: y(last.mmol))
-                        dot(in: &context, at: p, radius: 10, color: Paint.blue.opacity(0.16))
+                        let color = ink(last.mmol)
+                        dot(in: &context, at: p, radius: 10, color: color.opacity(0.16))
                         dot(in: &context, at: p, radius: 6, color: Paint.paper)
-                        dot(in: &context, at: p, radius: 4.3)
+                        dot(in: &context, at: p, radius: 4.3, color: color)
                     }
                     for point in window.samples where window.conflicts.contains(point.time) {
                         let location = CGPoint(x: x(point.time), y: y(point.mmol))
@@ -187,13 +217,14 @@ struct GlucosePlot: View {
                         .frame(width: width, height: height)
                         .allowsHitTesting(false)
                 }
-                ForEach(0...4, id: \.self) { index in
-                    let time = window.start.addingTimeInterval(window.duration * Double(index) / 4)
+                let divisions = summary ? 2 : 4
+                ForEach(0...divisions, id: \.self) { index in
+                    let time = window.start.addingTimeInterval(window.duration * Double(index) / Double(divisions))
                     let label = time.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits))
                     Text(label)
                         .font(.system(size: 11.5, weight: .medium, design: .rounded)).monospacedDigit()
                         .foregroundStyle(Paint.faint)
-                        .position(x: index == 0 ? 16 : width * Double(index) / 4, y: height + 12)
+                        .position(x: index == 0 ? 16 : width * Double(index) / Double(divisions), y: height + 12)
                 }
                 if let onInspect {
                     let inspect: (CGFloat) -> Void = { point in
@@ -210,8 +241,15 @@ struct GlucosePlot: View {
         .frame(height: height + 23)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Glucose history")
-        .accessibilityValue(selected?.label ?? "\(window.samples.count) readings, \(window.start.clock) to \(window.end.clock), \(window.gaps.count) gaps")
+        .accessibilityValue(accessibleValue)
         .modifier(AdjustableTrace(window: window, selected: selected, inspect: onInspect))
+    }
+
+    private var accessibleValue: String {
+        if case .reading(let item) = selected, let range {
+            return "\(item.time.clock), \(item.displayValue(in: range)) millimoles per liter, \(GlucoseZone(item.mmol, range: range).title)"
+        }
+        return selected?.label ?? "\(window.samples.count) readings, \(window.start.clock) to \(window.end.clock), \(window.gaps.count) gaps"
     }
 
     private func cursor(in context: inout GraphicsContext, point: CGPoint) {

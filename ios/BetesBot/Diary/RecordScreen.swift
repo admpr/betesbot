@@ -101,7 +101,8 @@ struct RecordScreen: View {
             Text(confirmed ? "Two hours after eating" : "Nearby glucose readings")
                 .font(.rounded(.headline, .bold))
             if !window.samples.isEmpty {
-                GlucosePlot(window: window, entries: model.diary.entries(on: item.time), focus: focus, height: 139)
+                GlucosePlot(window: window, entries: model.diary.entries(on: item.time), focus: focus, height: 139,
+                            range: model.diary.chartRange)
             }
             if let pair {
                 Hairline()

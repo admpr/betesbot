@@ -234,6 +234,5 @@ struct EntryEditor: View {
             else { diary.entries.append(item) }
         }), accepted else { return }
         model.reveal(item)
-        model.toast(id == nil ? "Entry saved" : "Entry updated")
     }
 }
