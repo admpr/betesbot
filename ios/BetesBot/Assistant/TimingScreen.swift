@@ -1,0 +1,237 @@
+import SwiftUI
+
+struct TimingScreen: View {
+    private enum Answer: Equatable { case before, after, custom, unknown }
+    @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reducedMotion
+    let id: String
+    @State private var run: UUID?
+    @State private var choice: Answer?
+    @State private var customTime = Date()
+    @State private var committed = false
+    @State private var previous: Comparison?
+    @State private var reply = ""
+    @State private var clarification: String?
+    @FocusState private var typing: Bool
+
+    private var morning: Morning? { model.diary.comparison.mornings.first { $0.id == id } }
+
+    var body: some View {
+        Group {
+            if let morning, let entry = model.diary.entry(id), let workout = morning.workout,
+               let finish = workout.workoutEnd, model.diary.watch?.status == .active {
+                if committed {
+                    result(morning: morning)
+                } else {
+                    editor(entry: entry, workout: workout, finish: finish)
+                }
+            } else {
+                ContentUnavailableView("Check-in closed", systemImage: "checkmark.circle",
+                                       description: Text("This question is no longer active. You can still edit the meal in your diary."))
+                    .pageBackground()
+            }
+        }
+        .sheetTitle(committed ? "Comparison updated" : "Breakfast check-in")
+        .onAppear {
+            if run == nil {
+                run = model.diary.watch?.id
+                customTime = morning?.time ?? model.day.at(8)
+            }
+        }
+        .sensoryFeedback(.selection, trigger: choice)
+        .sensoryFeedback(.success, trigger: committed) { _, value in value }
+    }
+
+    private func selectedTime(workout: Entry, finish: Date) -> Date? {
+        switch choice {
+        case .before: workout.time.offset(minutes: -15)
+        case .after: finish.offset(minutes: 20)
+        case .custom: customTime
+        case .unknown, nil: nil
+        }
+    }
+
+    private func editor(entry: Entry, workout: Entry, finish: Date) -> some View {
+        let start = workout.time
+        let time = selectedTime(workout: workout, finish: finish)
+        let before = start.offset(minutes: -15)
+        let after = finish.offset(minutes: 20)
+        return SheetBody {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("When did you start eating?")
+                    .font(.rounded(.title, .bold)).tracking(-0.7)
+                Text("\(entry.details.title) was saved at \(entry.original.time.clock). Your workout ran from \(start.clock) to \(finish.clock).")
+                    .font(.body).foregroundStyle(Paint.dim).fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.horizontal, 2)
+            VStack(spacing: 10) {
+                option(.before, title: "15 min before training", value: before.clock, icon: "arrow.left",
+                       id: "beforeTraining")
+                option(.after, title: "20 min after training", value: after.clock, icon: "arrow.right",
+                       id: "afterTraining")
+                option(.custom, title: "A different time", value: choice == .custom ? customTime.clock : nil,
+                       icon: "clock", id: "otherTime")
+                if choice == .custom {
+                    DatePicker("Breakfast started", selection: $customTime, displayedComponents: .hourAndMinute)
+                        .font(.rounded(.subheadline)).padding(.horizontal, 14)
+                        .datePickerStyle(.compact)
+                }
+                option(.unknown, title: "I can’t remember", value: nil, icon: "questionmark", id: "unknownTime")
+            }
+            if choice == nil || typing || !reply.isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 10) {
+                        Image(systemName: "text.bubble").foregroundStyle(Paint.dim)
+                        TextField("Or type when you ate", text: $reply, axis: .vertical)
+                            .focused($typing).lineLimit(1...4).submitLabel(.done)
+                            .accessibilityIdentifier("timeReply")
+                        Button {
+                            typing = false
+                            parseReply(entry: entry, start: start, finish: finish)
+                        } label: {
+                            Image(systemName: "arrow.up.circle.fill").font(.title2)
+                                .frame(width: 38, height: 38)
+                        }
+                        .disabled(reply.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .accessibilityLabel("Review typed time").accessibilityIdentifier("parseTime")
+                    }
+                    .padding(.horizontal, 14).padding(.vertical, 7)
+                    .background(Paint.paper, in: RoundedRectangle(cornerRadius: 19, style: .continuous))
+                    if let clarification { Text(clarification).font(.footnote).foregroundStyle(Paint.dim) }
+                }
+            }
+            if let time {
+                HStack(spacing: 12) {
+                    TileIcon(symbol: "fork.knife", color: Paint.orange, background: Paint.apricot)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Breakfast at \(time.clock)").font(.rounded(.headline, .bold))
+                        Text(windowDescription(time, start, finish)).font(.subheadline).foregroundStyle(Paint.dim)
+                    }
+                }
+                .surface(padding: 15)
+            } else if choice == .unknown {
+                Footnote("I’ll keep the meal, leave it out of this comparison and stop asking about it.", icon: "checkmark.circle")
+            } else {
+                Footnote("I’ll use your answer to compare the next two hours. I won’t infer a meal time from your glucose.", icon: "clock")
+            }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if !typing {
+                Button(choice == .unknown ? "Keep time unknown" : time.map { "Confirm \($0.clock)" } ?? "Confirm time") {
+                    confirm(time)
+                }
+                .buttonStyle(ActionStyle()).disabled(choice == nil)
+                .accessibilityIdentifier("confirmTime")
+                .padding(.horizontal, 20).padding(.vertical, 10)
+                .background(Paint.canvas)
+            }
+        }
+    }
+
+    private func option(_ answer: Answer, title: String, value: String?, icon: String, id: String) -> some View {
+        Button {
+            typing = false
+            reply = ""
+            clarification = nil
+            withAnimation(reducedMotion ? nil : .snappy(duration: 0.22)) { choice = answer }
+        } label: {
+            HStack(spacing: 11) {
+                Image(systemName: icon).font(.subheadline.weight(.semibold))
+                    .frame(width: 24).foregroundStyle(choice == answer ? Paint.tint : Paint.dim)
+                Text(title).font(.rounded(.body, .semibold)).multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+                if let value { Text(value).font(.rounded(.subheadline, .medium)).foregroundStyle(Paint.dim).monospacedDigit() }
+                Image(systemName: choice == answer ? "checkmark.circle.fill" : "circle")
+                    .font(.title3).foregroundStyle(choice == answer ? Paint.tint : Paint.faint.opacity(0.65))
+            }
+            .padding(.horizontal, 15).padding(.vertical, 12).frame(minHeight: 60)
+            .background(choice == answer ? Paint.sky : Paint.paper, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .strokeBorder(choice == answer ? Paint.blue : .clear, lineWidth: 1.5))
+            .contentShape(.rect)
+        }
+        .buttonStyle(TouchStyle())
+        .accessibilityIdentifier(id)
+        .accessibilityAddTraits(choice == answer ? .isSelected : [])
+    }
+
+    private func parseReply(entry: Entry, start: Date, finish: Date) {
+        clarification = nil
+        let proposed: Date
+        switch MealTimeLanguage.parse(reply) {
+        case .minutesBefore(let minutes): proposed = start.offset(minutes: -minutes)
+        case .minutesAfter(let minutes): proposed = finish.offset(minutes: minutes)
+        case .clock(let hour, let minute): proposed = entry.time.at(hour, minute)
+        case .unknown: choice = .unknown; reply = ""; return
+        case .needsClarification:
+            choice = nil
+            clarification = "Please enter a time like 07:45 or choose an option above."
+            return
+        }
+        guard Calendar.current.isDate(proposed, inSameDayAs: entry.time) else {
+            choice = nil
+            clarification = "That’s on another day. Check the time or edit the original meal."
+            return
+        }
+        customTime = proposed
+        choice = proposed == start.offset(minutes: -15) ? .before :
+            proposed == finish.offset(minutes: 20) ? .after : .custom
+        reply = ""
+    }
+
+    private func windowDescription(_ date: Date, _ start: Date, _ end: Date) -> String {
+        if date >= start && date < end { return "During training. This morning will be left out." }
+        let offset = Int(abs(date.timeIntervalSince(date < start ? start : end)) / 60)
+        return date < start ? "\(offset) min before training" : "\(offset) min after training"
+    }
+
+    private func confirm(_ time: Date?) {
+        guard let run else { return }
+        previous = model.diary.comparison
+        let reason = time.map { "Breakfast was confirmed at \($0.clock)." } ?? "The meal time was left unknown."
+        var accepted = false
+        let saved = model.change(reason) { diary in
+            accepted = diary.answer(morning: id, run: run, time: time)
+        }
+        if accepted && saved {
+            withAnimation(reducedMotion ? nil : .easeInOut(duration: 0.26)) { committed = true }
+        } else if !accepted {
+            model.error = "This review is out of date. Open the latest breakfast from your diary."
+        }
+    }
+
+    private func result(morning: Morning) -> some View {
+        let report = model.diary.comparison
+        let equal = report.first != nil && report.first == report.second
+        let title = !morning.outcome.counted ? "Meal kept, morning excluded." :
+            equal ? "The difference disappeared." : "The comparison changed."
+        return SheetBody {
+            VStack(alignment: .leading, spacing: 9) {
+                Text(title).font(.rounded(.title, .bold)).tracking(-0.7).accessibilityIdentifier("resultTitle")
+                Text(report.summary).font(.body).foregroundStyle(Paint.dim)
+            }.padding(.horizontal, 2)
+            ComparisonCard(report: report, previous: previous, highlight: id)
+            if let first = morning.start, let last = morning.end {
+                VStack(alignment: .leading, spacing: 14) {
+                    Text("\(morning.time.shortDay) · \(morning.outcome.rawValue)").font(.rounded(.subheadline, .bold))
+                    ReadingPair(start: first, finish: last)
+                }.surface()
+            } else {
+                Footnote(morning.outcome == .timeUnknown ? "I won’t ask again about this breakfast." :
+                    "Excluded because of \(morning.outcome.rawValue.lowercased()).", icon: "minus.circle")
+            }
+            if model.diary.includeComparison {
+                Button { model.open(.notes) } label: {
+                    Label("Review updated visit note", systemImage: "note.text")
+                }.buttonStyle(ActionStyle()).accessibilityIdentifier("updatedNote")
+            } else {
+                Button("See all mornings") { model.open(.investigation) }.buttonStyle(ActionStyle())
+            }
+            Button("Change my answer") {
+                choice = nil
+                withAnimation(reducedMotion ? nil : .easeInOut(duration: 0.2)) { committed = false }
+            }.buttonStyle(ActionStyle(secondary: true)).accessibilityIdentifier("changeAnswer")
+            Footnote("This compares recorded mornings. It can’t establish what caused a change.")
+        }
+    }
+}

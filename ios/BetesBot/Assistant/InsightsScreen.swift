@@ -1,0 +1,215 @@
+import SwiftUI
+
+struct InsightsScreen: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let report = model.diary.comparison
+        ScrollView(showsIndicators: false) {
+            VStack(alignment: .leading, spacing: 18) {
+                TopBar(title: "Insights")
+                if let watch = model.diary.watch {
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack(spacing: 6) {
+                            Image(systemName: watch.status == .active ? "arrow.triangle.2.circlepath" : "pause.circle")
+                            Text(watch.status == .active ? "Following" : watch.status.rawValue.capitalized)
+                            Text("·  \(report.included.count) mornings")
+                        }
+                        .font(.rounded(.subheadline)).foregroundStyle(Paint.tint)
+                        Text("Breakfast before or after training?")
+                            .font(.rounded(.title, .bold)).tracking(-0.75)
+                        Text(model.diary.watchDescription).font(.subheadline).foregroundStyle(Paint.dim)
+                    }
+                    .padding(.horizontal, 2)
+                    ComparisonCard(report: report, previous: watch.previous)
+                    if let pending = model.diary.pendingMorning {
+                        PromptCard(eyebrow: "Check \(pending.time.shortDay)", title: "When did you start breakfast?") {
+                            model.open(.timing(pending.id))
+                        }
+                    }
+                    VStack(spacing: 0) {
+                        RowLink(icon: "chart.bar.xaxis", title: "See the evidence",
+                                detail: "\(report.included.count) included · \(report.excluded.count) excluded") {
+                            model.open(.investigation)
+                        }
+                        .accessibilityIdentifier("viewEvidence")
+                        Hairline()
+                        RowLink(icon: "slider.horizontal.3", title: "Manage question",
+                                detail: watch.status == .active ? "Pause, stop or change breakfast" : "Resume or choose a breakfast") {
+                            model.open(.watch)
+                        }
+                        .accessibilityIdentifier("manageWatch")
+                    }.surface(padding: 15)
+                } else {
+                    VStack(alignment: .leading, spacing: 15) {
+                        BotMark(size: 66)
+                        Text("Does the order matter?").font(.rounded(.title2, .bold))
+                        Text("Compare the change in glucose two hours after the same breakfast, before or after a morning workout.")
+                            .foregroundStyle(Paint.dim)
+                        Button("Choose a breakfast") { model.open(.watch) }.buttonStyle(ActionStyle())
+                    }.surface()
+                }
+                SectionHeading("For your next visit") { EmptyView() }
+                VStack(spacing: 0) {
+                    RowLink(icon: "note.text", title: "Visit note", detail: "Review and edit your draft",
+                            color: Paint.violet, fill: Paint.lilac) { model.open(.notes) }
+                        .accessibilityIdentifier("visitNote")
+                    if model.isDemo {
+                        Hairline()
+                        RowLink(icon: "arrow.up.and.down.text.horizontal", title: "Range review",
+                                detail: model.diary.reviewRange == nil ? "Optional · Fictional readings" : "Review dates and gaps",
+                                color: Paint.green, fill: Paint.mint) { model.open(.range) }
+                            .accessibilityIdentifier("rangeReview")
+                    }
+                }.surface(padding: 15)
+            }
+            .padding(.horizontal, 20).padding(.bottom, 112)
+        }
+    }
+}
+
+struct InvestigationScreen: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let report = model.diary.comparison
+        SheetBody {
+            if let watch = model.diary.watch {
+                VStack(alignment: .leading, spacing: 9) {
+                    Text("Breakfast & training").font(.rounded(.title, .bold)).tracking(-0.7)
+                    Text(model.diary.watchDescription).foregroundStyle(Paint.dim)
+                    if watch.status != .active {
+                        Footnote("This question is \(watch.status.rawValue). The results below are saved from the last review.", icon: "pause.circle")
+                    }
+                }
+                ComparisonCard(report: report, previous: watch.previous)
+                Text(report.summary).font(.rounded(.body, .semibold)).padding(.horizontal, 3)
+                if let reason = watch.explanation {
+                    VStack(alignment: .leading, spacing: 9) {
+                        Label("What changed", systemImage: "arrow.triangle.2.circlepath").font(.rounded(.headline, .bold))
+                        Text(reason).foregroundStyle(Paint.dim)
+                        if let previous = watch.previous {
+                            Text(previousExplanation(previous, report)).font(.subheadline).foregroundStyle(Paint.dim)
+                        }
+                    }.surface(Paint.sky)
+                }
+                if !report.included.isEmpty {
+                    SectionHeading("Included (\(report.included.count))") {
+                        Text("Change · mmol/L").foregroundStyle(Paint.dim).font(.footnote)
+                    }
+                    MorningRows(mornings: report.included)
+                }
+                if !report.excluded.isEmpty {
+                    SectionHeading("Left out (\(report.excluded.count))") { EmptyView() }
+                    MorningRows(mornings: report.excluded)
+                }
+                DisclosureGroup("How the comparison works") {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Only the chosen recipe and portion count. One breakfast and one morning workout must be recorded. An empty workout log doesn’t tell us it was a rest day.")
+                        Text("For each meal, I subtract the starting reading from the reading two hours later. I use the nearest samples within 7½ minutes and exclude gaps longer than 20 minutes.")
+                        Text("The middle change in each group is its median. For an even number of mornings I average the two middle changes. This doesn’t establish a cause.")
+                    }
+                    .padding(.top, 10).font(.subheadline).foregroundStyle(Paint.dim)
+                }.font(.rounded(.headline)).surface()
+                Button("Review visit note") { model.open(.notes) }.buttonStyle(ActionStyle())
+                Button("Manage question") { model.open(.watch) }.buttonStyle(ActionStyle(secondary: true))
+            } else {
+                ContentUnavailableView("No saved question", systemImage: "questionmark.bubble")
+                Button("Choose a breakfast") { model.open(.watch) }.buttonStyle(ActionStyle())
+            }
+        }
+        .sheetTitle("Evidence")
+    }
+
+    private func previousExplanation(_ old: Comparison, _ current: Comparison) -> String {
+        if let pending = current.pending {
+            return "The entry on \(pending.time.shortDay) has a save time, but no confirmed meal time. I left it out while I wait for your answer."
+        }
+        if let last = current.excluded.first(where: { !old.excluded.contains($0) }) {
+            return "\(last.time.shortDay) was left out. \(last.outcome.rawValue)."
+        }
+        if old.included.count == current.included.count { return "I rechecked \(current.included.count) mornings." }
+        return "The comparison went from \(old.included.count) to \(current.included.count) mornings."
+    }
+}
+
+extension Diary {
+    var watchDescription: String {
+        guard let watch, let recipe = recipes.first(where: { $0.id == watch.recipeID }) else { return "Saved breakfast" }
+        let meal = Meal(name: recipe.name, period: .breakfast, carbs: nil, servings: watch.servings, unit: recipe.unit)
+        return "\(recipe.name) · \(meal.portion) · Morning workouts"
+    }
+}
+
+struct WatchScreen: View {
+    @Environment(AppModel.self) private var model
+    @State private var recipeID = ""
+    @State private var servings = 1.0
+    @State private var stopRequested = false
+
+    var body: some View {
+        SheetBody {
+            Text("Do my readings look different when I eat before training?")
+                .font(.rounded(.title2, .bold))
+            Text("I’ll compare the two-hour changes after the same portion, with breakfast first or the workout first.")
+                .foregroundStyle(Paint.dim)
+            if let watch = model.diary.watch {
+                VStack(alignment: .leading, spacing: 10) {
+                    Label(watch.status == .active ? "Following" : watch.status.rawValue.capitalized,
+                          systemImage: watch.status == .active ? "checkmark.circle.fill" : "pause.circle.fill")
+                        .font(.rounded(.headline)).foregroundStyle(Paint.tint)
+                    Text(model.diary.watchDescription).font(.subheadline)
+                    HStack {
+                        Button(watch.status == .active ? "Pause" : watch.status == .paused ? "Resume" : "Start again") {
+                            setStatus(watch.status == .active ? .paused : .active)
+                        }
+                        .buttonStyle(ActionStyle(secondary: true))
+                        .accessibilityIdentifier("toggleWatch")
+                        if watch.status != .stopped {
+                            Button("Stop", role: .destructive) { stopRequested = true }
+                                .font(.rounded(.body, .semibold)).frame(minWidth: 75, minHeight: 44)
+                                .accessibilityIdentifier("stopWatch")
+                        }
+                    }
+                }.surface()
+            }
+            if model.diary.recipes.isEmpty {
+                Footnote("Save a meal as a recipe to follow future breakfasts.", icon: "bookmark")
+                Button("Log a meal") { model.open(.meal(nil)) }.buttonStyle(ActionStyle())
+            } else {
+                VStack(alignment: .leading, spacing: 13) {
+                    Picker("Breakfast", selection: $recipeID) {
+                        if recipeID.isEmpty { Text("Select").tag("") }
+                        ForEach(model.diary.recipes) { recipe in Text(recipe.name).tag(recipe.id) }
+                    }.pickerStyle(.menu).frame(maxWidth: .infinity, alignment: .leading)
+                    Hairline()
+                    let unit = model.diary.recipes.first { $0.id == recipeID }?.unit ?? "serving"
+                    Stepper("Portion · \(servings.compact) \(unit)\(servings == 1 || unit == "g" ? "" : "s")",
+                            value: $servings, in: 0.25...20, step: 0.25)
+                }.font(.rounded(.body)).surface()
+                if model.diary.watch?.recipeID != recipeID || model.diary.watch?.servings != servings {
+                    Button(model.diary.watch == nil ? "Follow this question" : "Replace saved question") {
+                        guard !recipeID.isEmpty else { return }
+                        if model.change(nil, { diary in diary.watch = BreakfastWatch(recipeID: recipeID, servings: servings) }) {
+                            model.show(.insights)
+                        }
+                    }.buttonStyle(ActionStyle()).disabled(recipeID.isEmpty)
+                }
+            }
+            Footnote("I check again when your diary changes. Pausing freezes the comparison. Stopping closes pending requests and keeps your saved result.", icon: "lock")
+        }
+        .sheetTitle("Follow a question")
+        .onAppear {
+            recipeID = model.diary.watch?.recipeID ?? model.diary.recipes.first?.id ?? ""
+            servings = model.diary.watch?.servings ?? 1
+        }
+        .confirmationDialog("Stop following this breakfast?", isPresented: $stopRequested, titleVisibility: .visible) {
+            Button("Stop following", role: .destructive) { setStatus(.stopped) }
+        } message: { Text("The result stays in Insights. Late answers can’t restart the question.") }
+    }
+
+    private func setStatus(_ status: BreakfastWatch.Status) {
+        let report = model.diary.comparison
+        if model.change(nil, { $0.watch?.setStatus(status, report: report) }) { model.show(.insights) }
+    }
+}
