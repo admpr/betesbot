@@ -1,20 +1,12 @@
 import SwiftUI
 
-enum AppTab: String, CaseIterable {
-    case diary = "Diary", assistant = "Assistant", insights = "Insights", settings = "Settings"
-
-    var icon: String {
-        switch self {
-        case .diary: "book.pages"
-        case .assistant: "bubble.left.and.bubble.right"
-        case .insights: "chart.xyaxis.line"
-        case .settings: "gearshape"
-        }
-    }
+/// The two sections of the app. `GlassTabBar` switches between them.
+enum AppTab: String {
+    case diary = "Diary", assistant = "Assistant"
 }
 
 enum Page: Hashable, Identifiable {
-    case calendar, chart, add, notes, investigation, reviews, demo, demoReply
+    case calendar, settings, insights, chart, add, notes, investigation, reviews, demo, demoReply
     case watch, range, libre, healthImport, meal(String?)
     case edit(LogKind, String?), photo, sources, match(String, String)
     case reminders, breakfastReminder, markBreakfast(String, Double), recipes, useRecipe(String)
@@ -31,6 +23,14 @@ final class AppModel {
     let health: HealthSync
     var day: Date
     var tab = AppTab.diary
+    /// The quick add card over the tab bar is open.
+    var quickAdd = false
+    /// The text in the chat field of the bottom bar.
+    var chatDraft = ""
+    /// A question that the bottom bar sent. The chat answers it and clears it.
+    var chatOutbox: String?
+    /// The chat is waiting for an answer, so the send button is off.
+    var chatBusy = false
     var entryToReveal: String?
     private var revealAfterDismissal: String?
     var modal: Page?
@@ -93,6 +93,13 @@ final class AppModel {
         modal = nil
     }
 
+    /// Opens Insights from any sheet, in place of that sheet.
+    func showInsights() {
+        composing = false
+        path = []
+        modal = .insights
+    }
+
     func back() {
         if path.isEmpty { close() } else { path.removeLast() }
     }
@@ -117,6 +124,13 @@ final class AppModel {
             entryToReveal = id
             revealAfterDismissal = nil
         }
+    }
+
+    /// Deletes an entry that the person added, and closes its sheet.
+    func delete(_ id: String) {
+        guard diary.entry(id)?.canDelete == true else { return }
+        if case .record(id) = modal { modal = nil }
+        if change("You deleted an entry.", { $0.remove(id) }) { toast("Entry deleted") }
     }
 
     func toast(_ text: String) {

@@ -57,9 +57,32 @@ extension View {
             .foregroundStyle(Paint.ink)
     }
 
+    /// The sheet's inline title. The navigation bar has no fill: content scrolls under it
+    /// and fades out with the system scroll edge effect.
     func sheetTitle(_ title: String) -> some View {
         self.navigationTitle(title).navigationBarTitleDisplayMode(.inline)
-            .toolbarBackground(Paint.sheet, for: .navigationBar)
+            .softScrollEdges()
+    }
+
+    @ViewBuilder
+    func softScrollEdges() -> some View {
+        if #available(iOS 26, *) {
+            self.scrollEdgeEffectStyle(.soft, for: .all)
+        } else {
+            self
+        }
+    }
+
+    /// The sheet's primary action. It floats over the bottom of the content and stays above the keyboard.
+    /// On iOS 26 the content fades out under it, like under the navigation bar.
+    @ViewBuilder
+    func primaryAction(_ shown: Bool = true, @ViewBuilder _ content: () -> some View) -> some View {
+        let bar = PrimaryBar(shown: shown, content: content())
+        if #available(iOS 26, *) {
+            self.safeAreaBar(edge: .bottom, spacing: 0) { bar }
+        } else {
+            self.safeAreaInset(edge: .bottom, spacing: 0) { bar }
+        }
     }
 }
 
@@ -183,6 +206,18 @@ struct Footnote: View {
         .font(.footnote)
         .foregroundStyle(Paint.dim)
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+private struct PrimaryBar<Content: View>: View {
+    let shown: Bool
+    let content: Content
+
+    var body: some View {
+        if shown {
+            VStack(spacing: 10) { content }
+                .padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 10)
+        }
     }
 }
 

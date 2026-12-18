@@ -28,6 +28,7 @@ struct BetesBotApp: App {
 
 struct AppRoot: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var phase
     @Environment(\.dynamicTypeSize) private var type
     @State private var expandedCheckIn = false
@@ -66,18 +67,15 @@ struct AppRoot: View {
             } else {
                 ZStack(alignment: .bottom) {
                     Paint.canvas.ignoresSafeArea()
-                    // The native tab bar: Liquid Glass, a highlight that follows the finger, and system haptics.
+                    // The screens keep their state in a TabView. Its system tab bar is hidden: `GlassTabBar` replaces it,
+                    // so the bar can morph into the chat controls on the Assistant tab.
                     TabView(selection: $model.tab) {
-                        ForEach(AppTab.allCases, id: \.self) { tab in
-                            Tab(tab.rawValue, systemImage: tab.icon, value: tab) {
-                                screen(tab)
-                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                                    .foregroundStyle(Paint.ink)
-                                    .background(Paint.canvas.ignoresSafeArea())
-                            }
-                        }
+                        Tab(value: AppTab.diary) { screen(DiaryScreen()) }
+                        Tab(value: AppTab.assistant) { screen(AssistantScreen()) }
                     }
                     .id(model.mode)
+                    .overlay { QuickAddBackdrop() }
+                    .safeAreaInset(edge: .bottom, spacing: 0) { GlassTabBar() }
                     if let message = model.message {
                         Text(message).font(.rounded(.subheadline)).multilineTextAlignment(.center)
                             .padding(.vertical, 12).padding(.horizontal, 18)
@@ -125,13 +123,12 @@ struct AppRoot: View {
         }
     }
 
-    @ViewBuilder private func screen(_ tab: AppTab) -> some View {
-        switch tab {
-        case .diary: DiaryScreen()
-        case .assistant: AssistantScreen()
-        case .insights: InsightsScreen()
-        case .settings: SettingsScreen()
-        }
+    private func screen(_ content: some View) -> some View {
+        content
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .foregroundStyle(Paint.ink)
+            .background(Paint.canvas.ignoresSafeArea())
+            .toolbar(.hidden, for: .tabBar)
     }
 
     private func detents(for page: Page) -> Set<PresentationDetent> {
@@ -178,6 +175,8 @@ private struct PageView: View {
     @ViewBuilder var body: some View {
         switch page {
         case .calendar: DayPicker()
+        case .settings: SettingsScreen()
+        case .insights: InsightsScreen()
         case .chart: ChartDetails()
         case .record(let id): RecordScreen(id: id)
         case .timing(let request, let proposal):

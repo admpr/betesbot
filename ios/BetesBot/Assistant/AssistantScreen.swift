@@ -3,10 +3,8 @@ import SwiftUI
 struct AssistantScreen: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reducedMotion
-    @State private var draft = ""
     @State private var pending: String?
     @State private var request: Task<Void, Never>?
-    @FocusState private var focused: Bool
     private var followUps: [DiarySuggestion] {
         if case .timing = model.conversation.last?.response.page { return [] }
         let asked = Set(model.conversation.map(\.prompt))
@@ -41,16 +39,20 @@ struct AssistantScreen: View {
                             if let pending {
                                 question(pending)
                                 HStack(spacing: 10) {
-                                    BotMark(size: 34, animated: true)
+                                    BotMark(size: 40, animated: true)
                                     ProgressView()
                                     Text("Checking your diary…").font(.subheadline).foregroundStyle(Paint.dim)
                                 }
                             } else if !followUps.isEmpty {
                                 ScrollView(.horizontal, showsIndicators: false) {
-                                    HStack {
-                                        ForEach(followUps.prefix(2)) { quickPrompt($0) }
+                                    GlassGroup(spacing: 4) {
+                                        HStack(spacing: 8) {
+                                            ForEach(followUps.prefix(2)) { quickPrompt($0) }
+                                        }
+                                        .padding(.vertical, 2)
                                     }
                                 }
+                                .scrollClipDisabled()
                             }
                         }
                         Color.clear.frame(height: 1).id("end")
@@ -65,10 +67,16 @@ struct AssistantScreen: View {
                 .onChange(of: pending) { _, newValue in
                     if newValue != nil { reader.scrollTo("end", anchor: .bottom) }
                 }
-                .onChange(of: focused) { _, value in
-                    model.composing = value
+                // The chat field is in the bottom bar (`GlassTabBar`).
+                .onChange(of: model.composing) { _, value in
                     if value && !model.conversation.isEmpty { reader.scrollTo("end", anchor: .bottom) }
                 }
+                .onChange(of: model.chatOutbox) { _, text in
+                    guard let text else { return }
+                    model.chatOutbox = nil
+                    send(text)
+                }
+                .onChange(of: pending) { _, value in model.chatBusy = value != nil }
                 .onAppear {
                     if !model.conversation.isEmpty { reader.scrollTo("end", anchor: .bottom) }
                 }
@@ -78,10 +86,6 @@ struct AssistantScreen: View {
                     model.composing = false
                 }
             }
-            composer
-                .padding(.horizontal, 20).padding(.top, 10)
-                .padding(.bottom, 10)
-                .background(Paint.canvas)
         }
     }
 
@@ -119,99 +123,81 @@ struct AssistantScreen: View {
     }
 
     private func starterList(_ prompts: ArraySlice<DiarySuggestion>) -> some View {
-        VStack(spacing: 0) {
-            ForEach(prompts) { prompt in
-                if prompt != prompts.first { Hairline() }
-                Button { send(prompt.question) } label: {
-                    HStack(spacing: 13) {
-                        Text(prompt.question).font(.rounded(.subheadline, .semibold))
-                            .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                        Spacer(minLength: 0)
-                        Image(systemName: "arrow.up.right").font(.caption.weight(.bold)).foregroundStyle(Paint.faint)
+        GlassGroup(spacing: 6) {
+            VStack(spacing: 10) {
+                ForEach(prompts) { prompt in
+                    Button { send(prompt.question) } label: {
+                        HStack(spacing: 13) {
+                            Text(prompt.question).font(.rounded(.body, .semibold))
+                                .foregroundStyle(Paint.ink)
+                                .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                            Spacer(minLength: 0)
+                            Image(systemName: "arrow.up.right").font(.caption.weight(.bold)).foregroundStyle(Paint.dim)
+                        }
+                        .padding(.horizontal, 18).padding(.vertical, 12)
+                        .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+                        .contentShape(.rect)
+                        .glassChrome(in: RoundedRectangle(cornerRadius: 22, style: .continuous), interactive: true)
                     }
-                    .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
-                    .padding(.vertical, 4)
-                    .contentShape(.rect)
-                }.buttonStyle(TouchStyle()).accessibilityIdentifier("ask.\(prompt.id)")
+                    .buttonStyle(TouchStyle()).accessibilityIdentifier("ask.\(prompt.id)")
+                }
             }
         }
-        .padding(.horizontal, 16).padding(.vertical, 4)
-        .background(Paint.paper, in: RoundedRectangle(cornerRadius: 25, style: .continuous))
     }
 
-    private var composer: some View {
-        HStack(alignment: .bottom, spacing: 8) {
-            TextField("Ask BetesBot", text: $draft, axis: .vertical)
-                .lineLimit(1...4).padding(.leading, 10).padding(.vertical, 9)
-                .focused($focused)
-                .accessibilityLabel("Ask BetesBot").accessibilityIdentifier("assistantQuery")
-            Button { send(draft) } label: {
-                Image(systemName: "arrow.up").font(.system(size: 18, weight: .bold))
-                    .foregroundStyle(.white).frame(width: 40, height: 40)
-                    .background(draft.trimmed.isEmpty ? Paint.faint.opacity(0.6) : Paint.action, in: Circle())
-            }.disabled(draft.trimmed.isEmpty || pending != nil)
-                .accessibilityLabel("Send question").accessibilityIdentifier("sendQuestion")
-                .buttonStyle(TouchStyle())
-        }
-        .padding(8)
-        .background(Paint.paper, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(focused ? Paint.blue : Paint.line, lineWidth: 1))
-    }
-
+    /// The main control of the tab: a large glass field and a round send button.
     private func question(_ text: String) -> some View {
         HStack {
-            Spacer(minLength: 42)
-            Text(text).font(.body).foregroundStyle(.white).padding(.horizontal, 16).padding(.vertical, 12)
-                .background(Paint.action, in: UnevenRoundedRectangle(topLeadingRadius: 22, bottomLeadingRadius: 22,
-                                                                    bottomTrailingRadius: 6, topTrailingRadius: 22))
+            Spacer(minLength: 48)
+            Text(text).font(.body).foregroundStyle(Paint.ink)
+                .padding(.horizontal, 16).padding(.vertical, 12)
+                .personBubble()
         }
     }
 
+    /// A BetesBot answer: a white bubble from the bot avatar, then any cards and actions under it.
     private func response(_ exchange: Exchange) -> some View {
         let reply = exchange.response
-        return VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 8) {
-                BotMark(size: 32)
-                Text("BetesBot").font(.rounded(.headline, .bold))
-                Spacer()
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .bottom, spacing: 8) {
+                BotMark(size: 40)
+                Text(reply.text).font(.body).lineSpacing(3).foregroundStyle(BotBubbleInk.text)
+                    .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 16).padding(.vertical, 12)
+                    .botBubble()
+                Spacer(minLength: 24)
+            }
+            VStack(alignment: .leading, spacing: 10) {
                 if exchange.usedModel {
                     Text("On-device model").font(.rounded(.caption)).foregroundStyle(Paint.dim)
                 }
+                if let first = reply.pair.first, let last = reply.pair.last {
+                    ReadingPair(start: first, finish: last).surface()
+                }
+                if let report = reply.report { ComparisonCard(report: report) }
+                if case .timing(let request, _) = reply.page, !model.diary.canAnswer(request) {
+                    Label("Check-in closed", systemImage: "checkmark.circle")
+                        .font(.rounded(.subheadline)).foregroundStyle(Paint.dim)
+                } else if let link = reply.link {
+                    GlassChip(title: link, symbol: "arrow.right") {
+                        if let day = reply.showDay { model.day = day; model.show(.diary) }
+                        else if let page = reply.page { model.open(page) }
+                    }
+                    .accessibilityIdentifier("answerAction")
+                }
             }
-            Text(reply.text).font(.body).lineSpacing(3).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
-            if let first = reply.pair.first, let last = reply.pair.last {
-                ReadingPair(start: first, finish: last).surface()
-            }
-            if let report = reply.report { ComparisonCard(report: report) }
-            if case .timing(let request, _) = reply.page, !model.diary.canAnswer(request) {
-                Label("Check-in closed", systemImage: "checkmark.circle")
-                    .font(.rounded(.subheadline)).foregroundStyle(Paint.dim)
-            } else if let link = reply.link {
-                Button {
-                    if let day = reply.showDay { model.day = day; model.show(.diary) }
-                    else if let page = reply.page { model.open(page) }
-                } label: {
-                    HStack { Text(link); Image(systemName: "arrow.right") }
-                        .font(.rounded(.subheadline, .bold)).foregroundStyle(Paint.tint)
-                        .padding(.horizontal, 16).frame(minHeight: 44).background(Paint.sky, in: Capsule())
-                }.buttonStyle(TouchStyle()).accessibilityIdentifier("answerAction")
-            }
+            .padding(.leading, 48)
         }
     }
 
     private func quickPrompt(_ prompt: DiarySuggestion) -> some View {
-        Button(prompt.shortLabel) { send(prompt.question) }
-            .font(.rounded(.subheadline)).foregroundStyle(Paint.tint)
-            .padding(.horizontal, 13).frame(minHeight: 44).background(Paint.paper, in: Capsule())
-            .buttonStyle(TouchStyle())
+        GlassChip(title: prompt.shortLabel) { send(prompt.question) }
     }
 
     private func send(_ text: String) {
         let prompt = text.trimmed
         guard !prompt.isEmpty, pending == nil else { return }
         let mode = model.mode
-        focused = false
-        draft = ""
         pending = prompt
         request = Task {
             if let reply = model.diary.mealTimeAnswer(to: prompt, following: model.conversation.last?.response) {

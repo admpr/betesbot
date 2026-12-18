@@ -50,11 +50,31 @@ struct SourcesScreen: View {
             }
         }
         .sheetTitle(preview == nil ? "Data sources" : "Review import")
+        .primaryAction(!model.isDemo && importCount > 0) {
+            if let batch = preview {
+                let fresh = batch.newRecords(for: model.diary)
+                let count = importCount
+                Button("Add \(count) \(count == 1 ? "record" : "records")") {
+                    if model.change("New \(batch.source) records arrived.", { $0.apply(batch) }) {
+                        model.day = fresh.latest ?? .now
+                        model.show(.diary)
+                        model.toast("Added \(count) \(count == 1 ? "record" : "records")")
+                    }
+                }.buttonStyle(ActionStyle()).accessibilityIdentifier("saveImport")
+            }
+        }
         .fileImporter(isPresented: $choosing, allowedContentTypes: [.commaSeparatedText, .tabSeparatedText, .plainText]) { result in
             do { loadFile(try result.get()) }
             catch { self.error = "The file couldn’t be opened. Please choose another export." }
         }
         .onDisappear { task?.cancel() }
+    }
+
+    /// The number of new records in the import preview.
+    private var importCount: Int {
+        guard let preview else { return 0 }
+        let fresh = preview.newRecords(for: model.diary)
+        return fresh.entries.count + fresh.sensor.count
     }
 
     private func review(_ batch: ImportBatch) -> some View {
@@ -80,16 +100,6 @@ struct SourcesScreen: View {
                 }
                 if duplicates > 0 { LabeledContent("Already in diary", value: "\(duplicates)") }
                 if batch.skipped > 0 { LabeledContent("Other or skipped rows", value: "\(batch.skipped)") }
-            }
-            if count > 0 {
-                Button("Add \(count) \(count == 1 ? "record" : "records")") {
-                    guard !model.isDemo else { return }
-                    if model.change("New \(batch.source) records arrived.", { $0.apply(batch) }) {
-                        model.day = fresh.latest ?? .now
-                        model.show(.diary)
-                        model.toast("Added \(count) \(count == 1 ? "record" : "records")")
-                    }
-                }.buttonStyle(ActionStyle()).accessibilityIdentifier("saveImport")
             }
             Button("Back to sources") { preview = nil }.buttonStyle(ActionStyle(secondary: true))
             Footnote("Only the records above will be stored on this iPhone. The source file isn’t saved.", icon: "lock")

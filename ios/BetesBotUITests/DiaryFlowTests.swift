@@ -14,9 +14,7 @@ final class DiaryFlowTests: XCTestCase {
     }
 
     private func tap(_ id: String, file: StaticString = #filePath, line: UInt = #line) {
-        let control = id.hasPrefix("tab.")
-            ? app.tabBars.buttons[String(id.dropFirst(4))].firstMatch
-            : app.buttons[id].firstMatch
+        let control = app.buttons[id].firstMatch
         XCTAssertTrue(control.exists || control.waitForExistence(timeout: 5), "Missing control \(id)", file: file, line: line)
         for _ in 0..<3 where !control.isHittable {
             if control.frame.midY < app.frame.midY { app.swipeDown() } else { app.swipeUp() }
@@ -48,7 +46,7 @@ final class DiaryFlowTests: XCTestCase {
 
     func testReturningFromMatchDoesNotCreateAnotherMeal() {
         start(["-staged"])
-        tap("addEntry")
+        tap("tab.Add")
         tap("addMeal")
         tap("recipe.oats")
         tap("saveEntry")
@@ -58,13 +56,13 @@ final class DiaryFlowTests: XCTestCase {
         XCTAssertEqual(app.buttons["saveEntry"].label, "Save correction")
         tap("saveEntry")
         tap("confirmMatch")
-        XCTAssertTrue(app.buttons["addEntry"].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.buttons["tab.Add"].waitForExistence(timeout: 4))
         XCTAssertEqual(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'entry.'")).count, 1)
     }
 
     func testUncertainLogCheckAddsNothing() {
         start()
-        tap("tab.Settings")
+        tap("settings")
         tap("reminders")
         tap("previewCheck")
         capture("LogCheck")
@@ -73,13 +71,13 @@ final class DiaryFlowTests: XCTestCase {
         check("None recorded")
         XCTAssertFalse(app.buttons["checkInjection"].exists)
         tap("Done")
-        XCTAssertTrue(app.buttons["addEntry"].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.buttons["tab.Add"].waitForExistence(timeout: 4))
         XCTAssertEqual(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'entry.'")).count, 2)
     }
 
     func testInjectionRequiresExplicitConfirmation() {
         start()
-        tap("tab.Settings")
+        tap("settings")
         tap("reminders")
         tap("previewCheck")
         tap("checkInjection")
@@ -91,7 +89,7 @@ final class DiaryFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["saveEntry"].exists)
         tap("saveEntry")
         tap("confirmInjection")
-        XCTAssertTrue(app.buttons["addEntry"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["tab.Add"].waitForExistence(timeout: 5))
         let injection = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Fictional'")).firstMatch
         XCTAssertTrue(injection.waitForExistence(timeout: 4))
         capture("ConfirmedLog")
@@ -180,7 +178,7 @@ final class DiaryFlowTests: XCTestCase {
 
     func testFictionalRangeExamplesCanBeAddedToTheNote() {
         start()
-        tap("tab.Insights")
+        tap("insights")
         tap("rangeReview")
         tap("demoRange")
         tap("runReview")
@@ -195,7 +193,7 @@ final class DiaryFlowTests: XCTestCase {
     func testChosenChartRangeCanBeCleared() {
         start()
         XCTAssertFalse(app.buttons["openChart"].label.contains("range"))
-        tap("tab.Insights")
+        tap("insights")
         tap("rangeReview")
         tap("demoRange")
         tap("runReview")
@@ -241,9 +239,9 @@ final class DiaryFlowTests: XCTestCase {
 
     func testPrivateColorsAreOptionalAndHaveNoPreset() {
         start()
-        tap("tab.Settings")
+        tap("settings")
         tap("switchDiary")
-        tap("addEntry")
+        tap("tab.Add")
         tap("addGlucose")
         fill("glucoseValue", "6,3")
         tap("saveEntry")
@@ -271,14 +269,14 @@ final class DiaryFlowTests: XCTestCase {
 
     func testLoggingWorkoutGlucoseAndEditingVisitQuestions() {
         start()
-        tap("addEntry")
+        tap("tab.Add")
         capture("AddEntry")
         tap("addWorkout")
         fill("workoutName", "Cycling")
         fill("duration", "35")
         tap("saveEntry")
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Cycling'")).firstMatch.waitForExistence(timeout: 5))
-        tap("addEntry")
+        tap("tab.Add")
         tap("addGlucose")
         fill("glucoseValue", "6,3")
         tap("saveEntry")
@@ -291,7 +289,7 @@ final class DiaryFlowTests: XCTestCase {
         app.swipeDown()
         capture("BackAtTop")
         XCTAssertTrue(app.buttons["chooseDay"].isHittable)
-        tap("tab.Insights")
+        tap("insights")
         tap("visitNote")
         fill("visitQuestions", "Ask about breakfast.")
         tap("saveNote")
@@ -383,7 +381,7 @@ final class DiaryFlowTests: XCTestCase {
 
     func testInsightsAndPausing() {
         start()
-        tap("tab.Insights")
+        tap("insights")
         capture("Insights")
         tap("viewEvidence")
         check("Breakfast & training")
@@ -398,7 +396,7 @@ final class DiaryFlowTests: XCTestCase {
 
     func testInspectTheMiddleChanges() {
         start()
-        tap("tab.Insights")
+        tap("insights")
         tap("median.breakfast")
         check("The middle change is")
         capture("OddMedian")
@@ -414,7 +412,7 @@ final class DiaryFlowTests: XCTestCase {
 
     func testPrivateModeDoesNotDisplayDemoRecords() {
         start()
-        tap("tab.Settings")
+        tap("settings")
         capture("Settings")
         tap("switchDiary")
         check("Start your diary")
@@ -423,7 +421,7 @@ final class DiaryFlowTests: XCTestCase {
         tap("firstImport")
         XCTAssertTrue(app.buttons["importCSV"].waitForExistence(timeout: 4))
         tap("Close")
-        tap("tab.Settings")
+        tap("settings")
         tap("sources")
         check("Data sources")
         capture("Sources")
@@ -431,7 +429,7 @@ final class DiaryFlowTests: XCTestCase {
 
     func testReadOnlyHealthSyncCanBeStoppedWithoutLosingEntries() {
         start()
-        tap("tab.Settings")
+        tap("settings")
         tap("switchDiary")
         tap("firstImport")
         capture("HealthSources")
@@ -443,7 +441,7 @@ final class DiaryFlowTests: XCTestCase {
         tap("connectHealth")
         XCTAssertTrue(app.buttons["entry.sample-lift"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["entry.sample-meal"].exists)
-        tap("tab.Settings")
+        tap("settings")
         tap("sources")
         tap("healthOptions")
         check("Last checked")
@@ -461,7 +459,7 @@ final class DiaryFlowTests: XCTestCase {
 
     private func startFollower(_ args: [String] = []) {
         start(args)
-        tap("tab.Settings")
+        tap("settings")
         tap("switchDiary")
         tap("firstImport")
         tap("openLibre")
@@ -500,7 +498,7 @@ final class DiaryFlowTests: XCTestCase {
         XCTAssertTrue(card.waitForExistence(timeout: 4))
         XCTAssertTrue(card.label.contains("Saved"))
         XCTAssertFalse(card.label.contains("Rising"))
-        tap("tab.Settings")
+        tap("settings")
         tap("switchDiary")
         XCTAssertTrue(app.buttons["breakfastCheck"].waitForExistence(timeout: 4))
         XCTAssertFalse(card.label.contains("LibreLinkUp"))

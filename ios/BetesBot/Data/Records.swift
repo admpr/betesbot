@@ -25,6 +25,14 @@ enum Source: Codable, Equatable {
         if case .health = self { return true }
         return false
     }
+
+    /// The person entered it in BetesBot: by hand, from a saved meal or from a photo.
+    var isOwn: Bool { self == .manual || self == .recipe || self == .photo }
+}
+
+extension Entry {
+    /// Only entries that the person added can be deleted. Imported entries come back with the next sync.
+    var canDelete: Bool { source.isOwn }
 }
 
 struct Reading: Codable, Equatable, Identifiable {

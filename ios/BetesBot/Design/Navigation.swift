@@ -3,13 +3,18 @@ import SwiftUI
 struct TopBar: View {
     @Environment(AppModel.self) private var model
     var title: String?
-    /// Shows the day switcher on the left (Diary tab).
+    /// Shows the day switcher and the Insights button on the left (Diary tab).
     var showsDay = false
 
     var body: some View {
         HStack(spacing: 10) {
             if showsDay {
-                DayChip()
+                GlassGroup(spacing: 6) {
+                    HStack(spacing: 8) {
+                        DayChip()
+                        circle("chart.xyaxis.line", label: "Insights", id: "insights") { model.open(.insights) }
+                    }
+                }
             }
             if let title {
                 Text(title).font(.rounded(.largeTitle, .bold)).tracking(-1.1)
@@ -18,17 +23,22 @@ struct TopBar: View {
                     .accessibilityAddTraits(.isHeader)
             }
             Spacer(minLength: 0)
-            Button { model.open(.add) } label: {
-                Image(systemName: "plus")
-                    .font(.system(size: 20, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .frame(width: 44, height: 44)
-            }
-            .buttonStyle(MorphGlassStyle(rest: 22, pressed: 22, tint: Paint.action))
-            .accessibilityLabel("Add entry").accessibilityIdentifier("addEntry")
+            circle("gearshape", label: "Settings", id: "settings") { model.open(.settings) }
         }
         .frame(minHeight: 44)
         .padding(.top, 5)
+    }
+
+    /// A round glass icon button. It morphs to a squircle while pressed.
+    private func circle(_ symbol: String, label: String, id: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 18, weight: .medium))
+                .foregroundStyle(Paint.ink)
+                .frame(width: 44, height: 44)
+        }
+        .buttonStyle(MorphGlassStyle(rest: 22, pressed: 13))
+        .accessibilityLabel(label).accessibilityIdentifier(id)
     }
 }
 

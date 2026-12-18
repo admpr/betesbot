@@ -18,6 +18,10 @@ struct RangeReviewScreen: View {
             }
         }
         .sheetTitle(model.isDemo ? "Range review" : "Chart colors")
+        .primaryAction(!(model.diary.reviewRange != nil && model.isDemo && !adjusting)) {
+            Button(model.isDemo ? "Review readings" : "Use chart colors") { review() }.buttonStyle(ActionStyle())
+                .disabled(low.isEmpty || high.isEmpty).accessibilityIdentifier("runReview")
+        }
         .onAppear {
             if !model.isDemo, let range = model.diary.chartRange {
                 low = range.lowerBound.compact
@@ -52,8 +56,6 @@ struct RangeReviewScreen: View {
                     .font(.rounded(.subheadline)).foregroundStyle(Paint.tint).frame(minHeight: 44)
                     .padding(.vertical, -7).accessibilityIdentifier("demoRange")
                 }
-                Button(model.isDemo ? "Review readings" : "Use chart colors") { review() }.buttonStyle(ActionStyle())
-                    .disabled(low.isEmpty || high.isEmpty).accessibilityIdentifier("runReview")
             }.surface()
             if !model.isDemo {
                 Footnote("Only saved readings change color. No alarms are set.", icon: "paintpalette")
