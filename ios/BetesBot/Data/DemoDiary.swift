@@ -24,10 +24,16 @@ enum DemoDiary {
         diary.entries.append(Entry(id: nutritionID, source: .health("Kalorické Tabulky"),
                                     time: today.at(9, 30), details: .meal(nutrition)))
         if !staged {
+            let baseline = diary.comparison
             diary.entries.append(photoEntry(day: today))
             diary.match(meal: photoID, with: nutritionID)
+            diary.recordReview(after: baseline, trigger: "One jar of oats was linked to the saved breakfast.")
+            let linked = diary.comparison
             addWorkout(to: &diary)
+            diary.recordReview(after: linked, trigger: "A morning workout was added.")
+            let withWorkout = diary.comparison
             addTrace(to: &diary)
+            diary.recordReview(after: withWorkout, trigger: "Glucose history arrived for the workout day.")
         }
         return diary
     }

@@ -8,8 +8,7 @@ struct BreakfastWatch: Codable, Equatable {
     var status = Status.active
     var frozen: Comparison?
     var previous: Comparison?
-    var explanation: String?
-    var lastUpdate: Date?
+    var reviews: [BreakfastReview]?
 
     mutating func setStatus(_ status: Status, report: Comparison) {
         self.status = status
@@ -118,6 +117,7 @@ extension Diary {
         let all = visibleEntries
         let allBreakfasts = all.filter { $0.meal?.period == .breakfast }
         let breakfasts = allBreakfasts.filter { $0.meal?.recipeID == watch.recipeID }
+        guard !breakfasts.isEmpty else { return Comparison() }
         let workouts = all.filter { $0.workoutEnd != nil && calendar.component(.hour, from: $0.time) < 12 }
         let glucose = Dictionary(grouping: readings) { calendar.startOfDay(for: $0.time) }
         let groups = Dictionary(grouping: allBreakfasts) { calendar.startOfDay(for: $0.time) }

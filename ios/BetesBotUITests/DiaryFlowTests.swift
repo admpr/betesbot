@@ -144,6 +144,11 @@ final class DiaryFlowTests: XCTestCase {
         tap("syncEighth")
         check("Breakfast before or after training?")
         capture("Eighth")
+        tap("reviewHistory")
+        check("How the answer evolved")
+        check("An earlier breakfast arrived")
+        check("Asked about meal time")
+        capture("History")
     }
 
     func testAssistantOpensAnException() {

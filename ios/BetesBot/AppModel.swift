@@ -13,7 +13,7 @@ enum AppTab: String, CaseIterable {
 }
 
 enum Page: Hashable, Identifiable {
-    case calendar, settings, chart, add, notes, investigation, demo
+    case calendar, settings, chart, add, notes, investigation, reviews, demo
     case watch, range, meal(String?)
     case edit(LogKind, String?), photo, sources, match(String, String)
     case reminders, recipes, useRecipe(String)
@@ -101,13 +101,12 @@ final class AppModel {
         var copy = diary
         body(&copy)
         guard copy != diary else { return true }
-        if let reason, let watch = copy.watch, watch.status == .active, watch.id == diary.watch?.id {
-            let old = diary.comparison
-            let new = copy.comparison
-            if old != new {
-                copy.watch?.previous = old
-                copy.watch?.lastUpdate = .now
-                copy.watch?.explanation = reason
+        if let watch = copy.watch, watch.status == .active {
+            if let reason, watch.id == diary.watch?.id {
+                copy.recordReview(after: diary.comparison, trigger: reason)
+            } else if let last = diary.watch, last.status != .active,
+                      last.recipeID == watch.recipeID, last.servings == watch.servings, let frozen = last.frozen {
+                copy.recordReview(after: frozen, trigger: "You resumed your question.")
             }
         }
         copy.clearInvalidChecks()

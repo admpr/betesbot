@@ -139,6 +139,7 @@ private struct PageView: View {
         case .record(let id): RecordScreen(id: id)
         case .timing(let request): TimingScreen(request: request)
         case .investigation: InvestigationScreen()
+        case .reviews: ReviewHistoryScreen()
         case .demo: DemoScreen()
         case .add: AddScreen()
         case .notes: NoteScreen()
