@@ -17,7 +17,28 @@ struct EntryEditor: View {
     private var original: Entry? { id.flatMap(model.diary.entry) }
     private var units: String { isMg ? "mg/dL" : "mmol/L" }
 
+    @ViewBuilder
     var body: some View {
+        if let checkID {
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                if model.diary.canRespondToCheck(checkID, now: context.date) {
+                    editor
+                } else {
+                    ContentUnavailableView {
+                        Label("Check-in closed", systemImage: "clock")
+                    } description: {
+                        Text("No entry was added. You can always log an injection separately in your diary.")
+                    } actions: {
+                        Button("Back to diary") { model.show(.diary) }
+                    }
+                }
+            }
+        } else {
+            editor
+        }
+    }
+
+    private var editor: some View {
         SheetBody {
             switch kind {
             case .workout:
@@ -100,7 +121,7 @@ struct EntryEditor: View {
         guard !loaded else { return }
         loaded = true
         date = model.logTime
-        if let checkID, let entry = model.diary.entry(checkID) { date = entry.time }
+        if model.isDemo, let checkID, let entry = model.diary.entry(checkID) { date = entry.time }
         guard let original else { return }
         date = original.time
         note = original.value.note
@@ -119,6 +140,7 @@ struct EntryEditor: View {
 
     private func submit() {
         validation = nil
+        if let checkID, !model.diary.canRespondToCheck(checkID) { confirmingInjection = false; return }
         guard model.isDemo || date <= .now else { validation = "Choose a time in the past."; return }
         switch kind {
         case .workout:
@@ -151,11 +173,12 @@ struct EntryEditor: View {
     private func save(_ details: Details) {
         let item = Entry(id: id ?? UUID().uuidString, source: .manual, time: date, details: details, note: note.trimmed)
         let verb = id == nil ? "added" : "corrected"
+        var accepted = true
         guard model.change("You \(verb) \(kind.rawValue.lowercased()) data for \(date.shortDay).", { diary in
-            if let id { diary.correct(id, to: item.value) }
+            if let checkID { accepted = diary.saveConfirmedInjection(item, forCheck: checkID) }
+            else if let id { diary.correct(id, to: item.value) }
             else { diary.entries.append(item) }
-            if let checkID { diary.resolveCheck(checkID, as: .reviewed) }
-        }) else { return }
+        }), accepted else { return }
         model.day = date
         model.show(.diary)
         model.toast(id == nil ? "Entry saved" : "Entry updated")

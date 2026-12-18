@@ -25,7 +25,8 @@ struct ReminderSettingsScreen: View {
             }
             if model.isDemo {
                 Footnote("In the demo you can try this with a fictional meal. No notification will be scheduled.", icon: "play.circle")
-                if let meal = model.diary.visibleEntries.first(where: { $0.meal?.period == choice && model.diary.reminderResponses[$0.id] == nil }) {
+                if let meal = model.diary.visibleEntries.filter({ $0.meal?.period == choice }).max(by: { $0.time < $1.time }),
+                   model.diary.reminderResponses[meal.id] == nil {
                     Button("Preview check-in") {
                         if model.change(nil, { diary in
                             diary.reminderMeal = choice
@@ -33,7 +34,7 @@ struct ReminderSettingsScreen: View {
                         }) { model.open(.check(meal.id)) }
                     }.buttonStyle(ActionStyle()).accessibilityIdentifier("previewCheck")
                 } else {
-                    Text("No unchecked \(choice.rawValue.lowercased()) in this diary.").font(.subheadline).foregroundStyle(Paint.dim)
+                    Text("No new \(choice.rawValue.lowercased()) to check.").font(.subheadline).foregroundStyle(Paint.dim)
                 }
             } else {
                 if inAppOnly { Footnote("Notifications are off. You’ll still see a check inside the diary.", icon: "bell.slash") }
@@ -71,6 +72,13 @@ struct LogCheckScreen: View {
     let id: String
 
     var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            content(actionable: model.diary.canRespondToCheck(id, now: context.date))
+        }
+        .sheetTitle("Diary check-in")
+    }
+
+    private func content(actionable: Bool) -> some View {
         SheetBody {
             if let entry = model.diary.entry(id), let meal = entry.meal {
                 let response = model.diary.reminderResponses[id]
@@ -84,7 +92,7 @@ struct LogCheckScreen: View {
                         Text("Left unknown").font(.rounded(.title, .bold))
                         Text("I didn’t add an injection. You can review your confirmed entries below.")
                             .foregroundStyle(Paint.dim)
-                    } else if model.diary.reminderDates[id] != nil {
+                    } else if actionable {
                         Text("Anything to record?").font(.rounded(.title, .bold))
                         Text("I don’t see an insulin entry near \(meal.period.rawValue.lowercased()) on \(entry.time.shortDay). Would you like to record anything?")
                             .font(.body).foregroundStyle(Paint.dim)
@@ -98,10 +106,13 @@ struct LogCheckScreen: View {
                     }
                     ForEach(injections) { item in EntryRow(entry: item) }
                 }
-                if response == nil && model.diary.reminderDates[id] != nil {
-                    Button("Record an injection I took") { model.open(.checkInjection(id)) }.buttonStyle(ActionStyle())
+                if actionable {
+                    Button("Record an injection I took") {
+                        if model.diary.canRespondToCheck(id) { model.open(.checkInjection(id)) }
+                    }.buttonStyle(ActionStyle()).accessibilityIdentifier("checkInjection")
                     Button("Logged elsewhere") {
-                        if model.change(nil, { $0.resolveCheck(id, as: .elsewhere) }) {
+                        if model.change(nil, { $0.resolveCheck(id, as: .elsewhere) }),
+                           model.diary.reminderResponses[id] == .elsewhere {
                             model.close()
                             model.toast("Check closed · No injection added")
                         }
@@ -113,6 +124,6 @@ struct LogCheckScreen: View {
                 }
                 Footnote("This is a diary check only. It can’t tell whether you took insulin.", icon: "info.circle")
             }
-        }.sheetTitle("Diary check-in")
+        }
     }
 }

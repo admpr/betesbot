@@ -31,13 +31,51 @@ final class LogChecksTests: XCTestCase {
             var diary = Diary()
             diary.reminderMeal = .breakfast
             diary.addMeal(meal("a"), now: now)
-            diary.resolveCheck("a", as: response)
+            diary.resolveCheck("a", as: response, now: now.offset(minutes: 16))
             diary.addMeal(meal("a"), now: now)
             XCTAssertEqual(diary.reminderResponses["a"], response)
             XCTAssertEqual(diary.entries.count, 1)
             XCTAssertTrue(diary.reminderDates.isEmpty)
             XCTAssertNil(diary.pendingCheck(now: now.offset(minutes: 16)))
         }
+    }
+
+    func testRecheckAtSaveAfterExpiryAndAtMidnight() {
+        var diary = Diary()
+        diary.reminderMeal = .breakfast
+        diary.addMeal(meal("a"), now: now)
+        let injection = Entry(source: .manual, time: now,
+                              details: .injection(Injection(name: "Fictional", units: 1)))
+        XCTAssertFalse(diary.saveConfirmedInjection(injection, forCheck: "a", now: now))
+        XCTAssertTrue(diary.canRespondToCheck("a", now: now.offset(minutes: 15)))
+        let expired = now.offset(minutes: 135)
+        XCTAssertFalse(diary.canRespondToCheck("a", now: expired))
+        XCTAssertFalse(diary.saveConfirmedInjection(injection, forCheck: "a", now: expired))
+        XCTAssertFalse(diary.resolveCheck("a", as: .elsewhere, now: expired))
+        XCTAssertTrue(diary.reminderResponses.isEmpty)
+        XCTAssertEqual(diary.entries.count, 1)
+        diary.clearInvalidChecks(now: expired)
+        XCTAssertTrue(diary.reminderDates.isEmpty)
+
+        let late = now.at(23, 30)
+        diary.addMeal(Entry(id: "late", source: .manual, time: late, details: meal("b").details), now: late)
+        XCTAssertTrue(diary.canRespondToCheck("late", now: late.offset(minutes: 17)))
+        XCTAssertFalse(diary.canRespondToCheck("late", now: late.offset(minutes: 31)))
+    }
+
+    func testConfirmedSaveClosesOnlyAnActiveCheckOnce() {
+        var diary = Diary()
+        diary.reminderMeal = .breakfast
+        diary.addMeal(meal("a"), now: now)
+        let active = now.offset(minutes: 18)
+        let injection = Entry(source: .manual, time: now, details: .injection(Injection(name: "Example", units: 1)))
+        XCTAssertFalse(diary.saveConfirmedInjection(meal("b"), forCheck: "a", now: active))
+        XCTAssertTrue(diary.saveConfirmedInjection(injection, forCheck: "a", now: active))
+        XCTAssertFalse(diary.saveConfirmedInjection(Entry(source: .manual, time: now, details: injection.details),
+                                                    forCheck: "a", now: active))
+        XCTAssertEqual(diary.entries.count, 2)
+        XCTAssertEqual(diary.reminderResponses, ["a": .reviewed])
+        XCTAssertTrue(diary.reminderDates.isEmpty)
     }
 
     func testConfirmedRecordOrOptOutCancelsCheck() {

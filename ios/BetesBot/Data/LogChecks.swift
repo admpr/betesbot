@@ -25,27 +25,45 @@ extension Diary {
         }
     }
 
+    // Re-evaluate the whole check at each action, including the final confirmation.
+    // A view can outlive a date boundary, an edit or a two-hour response window.
+    private func isValidCheck(_ id: String, due: Date, now: Date, calendar: Calendar) -> Bool {
+        guard let item = entry(id), let meal = item.meal, reminderResponses[id] == nil,
+              meal.period == reminderMeal, !hasNearbyInjection(item),
+              now.timeIntervalSince(due) < 7200 else { return false }
+        if demoDay != nil { return true }
+        return meal.timing == .confirmed && calendar.isDate(item.time, inSameDayAs: now)
+            && (0...75 * 60).contains(due.timeIntervalSince(item.time))
+    }
+
+    func canRespondToCheck(_ id: String, now: Date = .now, calendar: Calendar = .current) -> Bool {
+        guard let due = reminderDates[id], now >= due else { return false }
+        return isValidCheck(id, due: due, now: now, calendar: calendar)
+    }
+
     func pendingCheck(now: Date = .now) -> Entry? {
-        reminderDates.sorted { $0.value < $1.value }.compactMap { id, due -> Entry? in
-            guard reminderResponses[id] == nil, let meal = entry(id), meal.meal?.period == reminderMeal,
-                  !hasNearbyInjection(meal), (0...7200).contains(now.timeIntervalSince(due)) else { return nil }
-            return meal
-        }.first
+        let next = reminderDates.filter { canRespondToCheck($0.key, now: now) }.min { $0.value < $1.value }
+        return next.flatMap { entry($0.key) }
     }
 
     mutating func clearInvalidChecks(now: Date = .now) {
-        reminderDates = reminderDates.filter { id, due in
-            guard let item = entry(id), let meal = item.meal, reminderResponses[id] == nil else { return false }
-            return meal.period == reminderMeal && !hasNearbyInjection(item) &&
-                now.timeIntervalSince(due) <= 7200 && (demoDay != nil || (meal.timing == .confirmed &&
-                abs(due.timeIntervalSince(item.time)) <= 75 * 60))
-        }
+        reminderDates = reminderDates.filter { isValidCheck($0.key, due: $0.value, now: now, calendar: .current) }
     }
 
-    mutating func resolveCheck(_ id: String, as response: CheckResponse) {
-        guard reminderDates[id] != nil else { return }
+    @discardableResult
+    mutating func resolveCheck(_ id: String, as response: CheckResponse, now: Date = .now) -> Bool {
+        guard canRespondToCheck(id, now: now) else { return false }
         reminderResponses[id] = response
         reminderDates.removeValue(forKey: id)
+        return true
+    }
+
+    mutating func saveConfirmedInjection(_ item: Entry, forCheck id: String, now: Date = .now) -> Bool {
+        guard case .injection(let injection) = item.details, item.source == .manual, entry(item.id) == nil,
+              !injection.name.trimmed.isEmpty, injection.units.isFinite, injection.units > 0,
+              demoDay != nil || item.time <= now, resolveCheck(id, as: .reviewed, now: now) else { return false }
+        entries.append(item)
+        return true
     }
 }
 
