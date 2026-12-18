@@ -119,7 +119,7 @@ extension Diary {
         let breakfasts = allBreakfasts.filter { $0.meal?.recipeID == watch.recipeID }
         guard !breakfasts.isEmpty else { return Comparison() }
         let workouts = all.filter { $0.workoutEnd != nil && calendar.component(.hour, from: $0.time) < 12 }
-        let glucose = Dictionary(grouping: readings) { calendar.startOfDay(for: $0.time) }
+        let history = glucose
         let groups = Dictionary(grouping: allBreakfasts) { calendar.startOfDay(for: $0.time) }
         let sessions = Dictionary(grouping: workouts) { calendar.startOfDay(for: $0.time) }
         let results = breakfasts.sorted { $0.time > $1.time }.map { entry -> Morning in
@@ -135,7 +135,7 @@ extension Diary {
             guard let workout, let end = workout.workoutEnd else { return excluded(.noWorkout) }
             guard sessions[day]?.count == 1, groups[day]?.count == 1,
                   calendar.component(.hour, from: entry.time) < 12 else { return excluded(.notComparable) }
-            let samples = glucose[day] ?? []
+            let samples = history.on(day, calendar: calendar)
             if meal.timing == .recorded {
                 // Both possible windows must have coverage. A reply can't repair a sensor gap.
                 let before = workout.time.offset(minutes: -15)
