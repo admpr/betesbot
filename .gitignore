@@ -1,0 +1,21 @@
+# macOS and Xcode
+.DS_Store
+xcuserdata/
+*.xcuserstate
+DerivedData/
+*.xcresult
+.build/
+ios/build/
+*.xcodeproj/project.xcworkspace/
+
+# Local settings and real data exports
+.env
+.env.*
+!.env.example
+*.local.xcconfig
+*.mobileprovision
+*.p12
+*.p8
+*.csv
+*.tsv
+*.xcappdata/
