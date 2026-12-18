@@ -52,12 +52,21 @@ export function createDemoServer({ env = process.env, ask = chat, trigger = trig
   }
   const bot = Boolean(connector && url && key)
   const reviews = new Map()
+  function expireGlucose(record) {
+    if (record?.liveGlucose && now() >= record.liveGlucose.measuredAt * 1000 + ttl) {
+      delete record.liveGlucose
+    }
+  }
   function prune() {
-    for (const [id, record] of reviews) if (record.expires <= now()) reviews.delete(id)
+    for (const [id, record] of reviews) {
+      if (record.expires <= now()) reviews.delete(id)
+      else expireGlucose(record)
+    }
   }
   const cleanup = setInterval(prune, 15_000).unref()
   function lookup(id) {
     const record = reviews.get(id.toLowerCase())
+    expireGlucose(record)
     return record?.snapshot && record.expires > now() ? record : null
   }
   function complete(id, decision) {
@@ -65,6 +74,7 @@ export function createDemoServer({ env = process.env, ask = chat, trigger = trig
     if (!record || record.status !== 'pending') return false
     if ((decision === 'ask') !== record.snapshot.pending && decision !== 'wait') return false
     record.status = 'complete'
+    delete record.liveGlucose
     record.decision = decision
     return true
   }
@@ -114,18 +124,21 @@ export function createDemoServer({ env = process.env, ask = chat, trigger = trig
       } finally { running-- }
     }
     if (method === 'POST' && path === '/v1/reviews') {
-      const { id, snapshot } = parseReview(await json(req))
-      if (!bot) return send(res, 503)
+      const { id, snapshot, liveGlucose, manual } = parseReview(await json(req), now())
+      if (manual ? !connector : !bot) return send(res, 503)
       prune()
       const current = reviews.get(id)
       if (current) {
-        if (!isDeepStrictEqual(current.snapshot, snapshot)) return send(res, 409)
+        if (current.manual !== manual || !isDeepStrictEqual(current.snapshot, snapshot) ||
+            !isDeepStrictEqual(current.liveGlucose, liveGlucose)) return send(res, 409)
         return result(res, current)
       }
       if (reviews.size >= 128 || limited()) return send(res, 429)
-      const record = { snapshot, status: 'pending', decision: null, expires: now() + ttl }
+      const expires = manual ? liveGlucose.measuredAt * 1000 + ttl : now() + ttl
+      const record = { snapshot, liveGlucose, manual, status: 'pending', decision: null, expires }
       // The callback can beat the webhook's HTTP response.
       reviews.set(id, record)
+      if (manual) return result(res, record)
       running++
       try {
         const accepted = await trigger({ url, key, reviewId: id })

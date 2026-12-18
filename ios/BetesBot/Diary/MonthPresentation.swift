@@ -19,7 +19,7 @@ struct PresentationSetup: View {
                         .font(.subheadline).foregroundStyle(Paint.dim)
                     Button("Show my Libre trace today") { model.presentMonth(live: true) }
                         .buttonStyle(ActionStyle()).accessibilityIdentifier("presentLive")
-                    Footnote("Anyone watching will see your real Libre readings. They stay out of the demo diary and AI.", icon: "eye")
+                    Footnote("Anyone watching will see your real Libre readings. Sharing with Grok Bot is off until you enable it.", icon: "eye")
                     Button("Use only sample data") { model.presentMonth(live: false) }
                         .buttonStyle(ActionStyle(secondary: true)).accessibilityIdentifier("presentSamples")
                 }
@@ -115,6 +115,13 @@ struct LiveTraceCard: View {
                     Footnote("No Libre readings for today yet.", icon: "clock")
                 } else {
                     HStack { ProgressView(); Text("Checking LibreLinkUp…").font(.subheadline) }
+                }
+                if model.demoAI.sharingLibre {
+                    Button { model.demoAI.stopSharing() } label: {
+                        Label("Stop sharing with Grok Bot", systemImage: "stop.circle")
+                            .font(.rounded(.footnote, .semibold)).foregroundStyle(Paint.tint)
+                            .frame(minHeight: 44)
+                    }.buttonStyle(TouchStyle())
                 }
             }.privacySensitive().accessibilityIdentifier("liveDisplay")
         }

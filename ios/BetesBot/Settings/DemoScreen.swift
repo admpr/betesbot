@@ -70,6 +70,9 @@ struct DemoScreen: View {
         SheetBody {
             if model.isDemo {
                 let entry = model.diary.visibleEntries.first { $0.id == DemoDiary.photoID }
+                if model.livePreview && model.demoAI.client != nil {
+                    LibreBotSharing().surface(padding: 15)
+                }
                 VStack(alignment: .leading, spacing: 15) {
                     Image("Oats").resizable().scaledToFill().frame(maxWidth: .infinity).frame(height: 154)
                         .clipShape(RoundedRectangle(cornerRadius: 19, style: .continuous))

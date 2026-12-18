@@ -24,6 +24,7 @@ final class DemoAgent {
     var chatEnabled: Bool { provider != "local" }
     var chatName: String { provider == "openai" ? "OpenAI" : provider == "grok" ? "Grok" : "Local" }
     private(set) var botEnabled = false
+    private(set) var sharingLibre = false
     private(set) var state = ReviewState.idle
     private(set) var host = ""
     private var reviewID: UUID?
@@ -45,6 +46,7 @@ final class DemoAgent {
     }
 
     func disconnect() {
+        sharingLibre = false
         cancelReview()
         client = nil
         host = ""
@@ -63,16 +65,37 @@ final class DemoAgent {
         state = .idle
     }
 
-    func review(_ diary: Diary) {
+    func stopSharing() {
+        guard sharingLibre else { return }
+        sharingLibre = false
+        cancelReview()
+    }
+
+    func shareLatest(in model: AppModel) {
+        guard model.livePreview, botEnabled, model.diary.watch?.status == .active,
+              let reading = SharedLibreReading(feed: model.libre, now: .now) else {
+            model.error = "A fresh Libre reading and an active Grok Bot review are required."
+            return
+        }
+        sharingLibre = true
+        review(model.diary, reading: reading)
+    }
+
+    func review(_ diary: Diary, reading: SharedLibreReading? = nil) {
         cancelReview()
         guard botEnabled, let client, diary.watch?.status == .active,
-              let snapshot = DemoAISnapshot(diary: diary) else { return }
+              let snapshot = DemoAISnapshot(diary: diary) else {
+            sharingLibre = false
+            return
+        }
+        let live = sharingLibre ? reading : nil
         let id = UUID()
         reviewID = id
         state = .pending
         task = Task { [weak self] in
             do {
-                var response = try await client.startReview(id: id, snapshot: snapshot)
+                try Task.checkCancellation()
+                var response = try await client.startReview(id: id, snapshot: snapshot, liveGlucose: live)
                 for _ in 0..<40 {
                     if response.status != "pending" { break }
                     try await Task.sleep(for: .seconds(2))

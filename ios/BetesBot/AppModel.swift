@@ -162,7 +162,10 @@ final class AppModel {
             let refreshBot = isDemo && demoAI.botEnabled &&
                 (diary.watch?.id != copy.watch?.id || diary.comparison != copy.comparison)
             diary = copy
-            if refreshBot { demoAI.review(copy) }
+            if refreshBot {
+                let reading = livePreview && demoAI.sharingLibre ? SharedLibreReading(feed: libre, now: .now) : nil
+                demoAI.review(copy, reading: reading)
+            }
             if old != copy.notificationDates, !isDemo, storage != nil {
                 let pending = copy.notificationDates
                 let previous = notificationTask
