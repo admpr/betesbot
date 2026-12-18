@@ -3,8 +3,9 @@ import SwiftUI
 struct ChartDetails: View {
     @Environment(AppModel.self) private var model
     @State private var hours = 6
-    @State private var inspected: Reading?
+    @State private var inspected: TraceSelection?
     @State private var allReadings = false
+    @Environment(\.dynamicTypeSize) private var type
 
     var body: some View {
         let readings = model.diary.readings(on: model.day)
@@ -13,25 +14,52 @@ struct ChartDetails: View {
         let fullDay = TraceWindow(day: model.day, samples: readings, hours: 24)
         SheetBody {
             VStack(alignment: .leading, spacing: 15) {
-                if let sample = inspected ?? readings.last {
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text(sample.mmol.oneDecimal).font(.rounded(.largeTitle, .bold)).monospacedDigit()
-                        Text("mmol/L").font(.rounded(.subheadline)).foregroundStyle(Paint.dim)
-                        Spacer()
-                        Text(sample.time.clock).font(.rounded(.headline)).monospacedDigit()
+                if let item = inspected ?? readings.last.map({ window.selection(near: $0.time) }) {
+                    switch item {
+                    case .reading(let sample):
+                        let header = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 3))
+                                                             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
+                        header {
+                            Text(sample.mmol.oneDecimal).font(.rounded(.largeTitle, .bold)).monospacedDigit()
+                            Text("mmol/L").font(.rounded(.subheadline)).foregroundStyle(Paint.dim)
+                            if !type.isAccessibilitySize { Spacer() }
+                            Text(sample.time.clock).font(.rounded(.headline)).monospacedDigit()
+                        }
+                        Text("\(sample.source.name) · \(sample.time.longDay)").font(.subheadline)
+                            .foregroundStyle(Paint.dim).padding(.top, -10)
+                    case .missing(let time):
+                        unavailable("No reading here", at: time)
+                    case .conflict(let time):
+                        unavailable("Values disagree", at: time)
                     }
-                    Text("\(sample.source.name) · \(sample.time.longDay)").font(.subheadline)
-                        .foregroundStyle(Paint.dim).padding(.top, -12)
                 }
                 Picker("Chart interval", selection: $hours) {
                     ForEach([3, 6, 12, 24], id: \.self) { Text("\($0)h").tag($0) }
                 }
                 .pickerStyle(.segmented)
-                GlucosePlot(window: window, entries: entries, height: 194) { inspected = $0 }
-                Text("Drag along the curve to inspect a reading.").font(.footnote).foregroundStyle(Paint.dim)
+                .onChange(of: hours) { _, _ in inspected = nil }
+                GlucosePlot(window: window, entries: entries, height: 194, selected: inspected) { inspected = $0 }
+                    .accessibilityIdentifier("interactivePlot")
+                if inspected == nil {
+                    Text("Tap or drag across the chart to inspect a reading.").font(.footnote).foregroundStyle(Paint.dim)
+                } else {
+                    Button("Back to latest reading") { inspected = nil }
+                        .font(.rounded(.subheadline)).frame(minHeight: 44)
+                        .accessibilityIdentifier("resetPlot")
+                }
             }.surface()
             if let last = model.diary.sensor.last {
                 Footnote("LibreView history ends on \(last.time.shortDay) at \(last.time.clock). This is an imported file, with no live readings or alarms.", icon: "clock")
+            }
+            if !fullDay.conflicts.isEmpty {
+                InputCard("Readings that disagree") {
+                    Footnote("Open circles show different values recorded at the same time. I won’t use these as the start or end of a comparison.")
+                    ForEach(fullDay.conflicts.sorted(), id: \.self) { date in
+                        let values = Set(readings.filter { $0.time == date }.map(\.mmol)).sorted().map(\.compact)
+                        LabeledContent(date.clock, value: values.joined(separator: " / ") + " mmol/L")
+                            .font(.rounded(.subheadline))
+                    }
+                }
             }
             if !fullDay.gaps.isEmpty {
                 VStack(alignment: .leading, spacing: 10) {
@@ -65,5 +93,12 @@ struct ChartDetails: View {
             .surface()
         }
         .sheetTitle("Glucose history")
+    }
+
+    private func unavailable(_ title: String, at time: Date) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(title).font(.rounded(.title2, .bold))
+            Text("\(time.longDay) · \(time.clock)").font(.subheadline).foregroundStyle(Paint.dim)
+        }.frame(minHeight: 62, alignment: .leading)
     }
 }

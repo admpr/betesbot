@@ -31,6 +31,10 @@ struct Reading: Codable, Equatable, Identifiable {
     let time: Date
     let mmol: Double
     var source: Source = .libreView
+
+    static func ordered(_ lhs: Reading, _ rhs: Reading) -> Bool {
+        lhs.time == rhs.time ? lhs.id < rhs.id : lhs.time < rhs.time
+    }
 }
 
 struct Recipe: Codable, Equatable, Identifiable {

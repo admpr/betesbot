@@ -42,7 +42,7 @@ struct Diary: Codable, Equatable {
             return Reading(id: entry.id, time: entry.time, mmol: value, source: entry.source)
         }
         guard !manual.isEmpty else { return sensor }
-        return (sensor + manual).sorted { $0.time < $1.time }
+        return (sensor + manual).sorted(by: Reading.ordered)
     }
 
     func entry(_ id: String) -> Entry? { entries.first { $0.id == id } }

@@ -106,15 +106,20 @@ struct GlucoseCard: View {
                     .accessibilityLabel("Open readings. Last recorded at \(last.time.clock) by \(last.source.name).")
                     .accessibilityIdentifier("openChart")
                 }
-                ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .center, spacing: 8) {
-                        readout(last)
-                        Spacer(minLength: 4)
-                        timeControl
-                    }
-                    VStack(alignment: .leading, spacing: 10) {
-                        readout(last)
-                        timeControl
+                if window.conflicts.contains(last.time) {
+                    Text("Readings disagree at \(last.time.clock)").font(.rounded(.headline, .bold))
+                    timeControl
+                } else {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(alignment: .center, spacing: 8) {
+                            readout(last)
+                            Spacer(minLength: 4)
+                            timeControl
+                        }
+                        VStack(alignment: .leading, spacing: 10) {
+                            readout(last)
+                            timeControl
+                        }
                     }
                 }
                 Button { model.open(.chart) } label: {
