@@ -1,0 +1,228 @@
+import XCTest
+
+@MainActor
+final class DiaryFlowTests: XCTestCase {
+    let app = XCUIApplication()
+
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+    }
+
+    private func start(_ args: [String] = []) {
+        app.launchArguments = ["-demo-testing", "-AppleLanguages", "(en)", "-AppleLocale", "en_AT"] + args
+        app.launch()
+    }
+
+    private func tap(_ id: String, file: StaticString = #filePath, line: UInt = #line) {
+        let control = app.buttons[id].firstMatch
+        XCTAssertTrue(control.exists || control.waitForExistence(timeout: 5), "Missing control \(id)", file: file, line: line)
+        for _ in 0..<3 where !control.isHittable {
+            if control.frame.midY < app.frame.midY { app.swipeDown() } else { app.swipeUp() }
+        }
+        XCTAssertTrue(control.isHittable, "Inaccessible control \(id)", file: file, line: line)
+        control.tap()
+    }
+
+    private func check(_ text: String, file: StaticString = #filePath, line: UInt = #line) {
+        let matching = app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", text))
+        XCTAssertTrue(matching.firstMatch.waitForExistence(timeout: 5), "Missing text \(text)", file: file, line: line)
+    }
+
+    private func capture(_ name: String) {
+        // Wait for the sheet and selection transitions to settle in the captured frame.
+        RunLoop.current.run(until: Date().addingTimeInterval(0.65))
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = name
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+    }
+
+    private func fill(_ id: String, _ value: String, file: StaticString = #filePath, line: UInt = #line) {
+        let field = app.descendants(matching: .any).matching(identifier: id).firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 4), "Missing field \(id)", file: file, line: line)
+        field.tap()
+        field.typeText(value)
+    }
+
+    func testReturningFromMatchDoesNotCreateAnotherMeal() {
+        start(["-staged"])
+        tap("addEntry")
+        tap("addMeal")
+        tap("recipe.oats")
+        tap("saveEntry")
+        check("Is this the same meal?")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.buttons["saveEntry"].waitForExistence(timeout: 4))
+        XCTAssertEqual(app.buttons["saveEntry"].label, "Save correction")
+        tap("saveEntry")
+        tap("confirmMatch")
+        XCTAssertTrue(app.buttons["addEntry"].waitForExistence(timeout: 4))
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'entry.'")).count, 1)
+    }
+
+    func testUncertainLogCheckAddsNothing() {
+        start()
+        tap("settings")
+        tap("reminders")
+        tap("previewCheck")
+        capture("LogCheck")
+        tap("notSure")
+        check("Left unknown")
+        check("None recorded")
+        XCTAssertFalse(app.buttons["checkInjection"].exists)
+        tap("Done")
+        XCTAssertTrue(app.buttons["addEntry"].waitForExistence(timeout: 4))
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'entry.'")).count, 2)
+    }
+
+    func testInjectionRequiresExplicitConfirmation() {
+        start()
+        tap("settings")
+        tap("reminders")
+        tap("previewCheck")
+        tap("checkInjection")
+        fill("insulinName", "Fictional")
+        fill("insulinUnits", "1")
+        tap("saveEntry")
+        capture("InjectionReview")
+        tap("editInjection")
+        XCTAssertTrue(app.buttons["saveEntry"].exists)
+        tap("saveEntry")
+        tap("confirmInjection")
+        XCTAssertTrue(app.buttons["addEntry"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Fictional'")).firstMatch.exists)
+    }
+
+    func testAssistantClosesOldFollowUpAfterUnknown() {
+        start()
+        tap("tab.Assistant")
+        fill("assistantQuery", "What happened after breakfast today?")
+        tap("sendQuestion")
+        tap("answerAction")
+        tap("unknownTime")
+        tap("confirmTime")
+        check("morning excluded")
+        tap("Close")
+        check("Check-in closed")
+        XCTAssertFalse(app.buttons["answerAction"].exists)
+    }
+
+    func testTypedTimingReplyIsReviewedBeforeSaving() {
+        start()
+        tap("breakfastCheck")
+        fill("timeReply", "I ate 15 minutes before training")
+        tap("parseTime")
+        XCTAssertTrue(app.buttons["confirmTime"].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.buttons["confirmTime"].label.contains("07:45"))
+        tap("confirmTime")
+        check("The difference disappeared")
+    }
+
+    func testPhotoToVisitNote() {
+        start(["-staged"])
+        tap("demoPrompt")
+        tap("photoPortion.1")
+        capture("Photo")
+        tap("confirmPhoto")
+        check("Is this the same meal?")
+        capture("Match")
+        tap("confirmMatch")
+        tap("demoPrompt")
+        tap("advanceDemo")
+        XCTAssertEqual(app.buttons["advanceDemo"].label, "Import glucose history")
+        capture("Replay")
+        tap("advanceDemo")
+        tap("breakfastCheck")
+        tap("beforeTraining")
+        tap("confirmTime")
+        check("The difference disappeared")
+        tap("updatedNote")
+        check("For my next visit")
+        capture("VisitNote")
+        tap("saveNote")
+        tap("diaryMode")
+        tap("syncEighth")
+        check("Breakfast before or after training?")
+        capture("Eighth")
+    }
+
+    func testAssistantOpensAnException() {
+        start()
+        tap("tab.Assistant")
+        capture("Assistant")
+        tap("ask.2")
+        check("still counted")
+        capture("Exception")
+        tap("answerAction")
+        check("Two hours after eating")
+        capture("Evidence")
+    }
+
+    func testInsightsAndPausing() {
+        start()
+        tap("tab.Insights")
+        capture("Insights")
+        tap("viewEvidence")
+        check("Breakfast & training")
+        capture("Investigation")
+        tap("Close")
+        tap("manageWatch")
+        capture("Manage")
+        tap("toggleWatch")
+        tap("tab.Diary")
+        XCTAssertFalse(app.buttons["breakfastCheck"].exists)
+    }
+
+    func testPrivateModeDoesNotDisplayDemoRecords() {
+        start()
+        tap("settings")
+        capture("Settings")
+        tap("switchDiary")
+        check("No entries for this day")
+        XCTAssertFalse(app.buttons["entry.seventh-breakfast"].exists)
+        capture("Private")
+        tap("settings")
+        tap("sources")
+        check("Bring your records together")
+        capture("Sources")
+    }
+
+    func testReclassifyOneMealWithoutChangingTheTrace() {
+        start()
+        tap("breakfastCheck")
+        capture("Timing")
+        XCTAssertFalse(app.buttons["confirmTime"].isEnabled)
+        tap("beforeTraining")
+        capture("Before")
+        tap("confirmTime")
+        check("The difference disappeared")
+        check("both groups")
+        capture("Equal")
+        tap("changeAnswer")
+        tap("afterTraining")
+        tap("confirmTime")
+        check("The comparison changed")
+        check("with a workout first")
+        capture("After")
+        tap("changeAnswer")
+        tap("unknownTime")
+        tap("confirmTime")
+        check("morning excluded")
+        capture("Unknown")
+        tap("Close")
+        XCTAssertTrue(app.buttons["entry.seventh-breakfast"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["breakfastCheck"].exists)
+    }
+
+    func testChartAndDatePicker() {
+        start()
+        tap("openChart")
+        check("Glucose history")
+        capture("Glucose")
+        tap("Close")
+        tap("chooseDay")
+        check("Choose a day")
+        tap("Go to today")
+        XCTAssertTrue(app.buttons["breakfastCheck"].waitForExistence(timeout: 5))
+    }
+}

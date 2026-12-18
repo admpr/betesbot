@@ -1,0 +1,198 @@
+import SwiftUI
+
+enum Paint {
+    static let canvas = Color(light: 0xF5F7FB, dark: 0x0F121B)
+    static let paper = Color(light: 0xFFFFFF, dark: 0x1B202D)
+    static let inset = Color(light: 0xEDF1F7, dark: 0x272F3F)
+    static let ink = Color(light: 0x11182B, dark: 0xF4F7FF)
+    static let dim = Color(light: 0x526078, dark: 0xBBC5D8)
+    static let faint = Color(light: 0x6B7790, dark: 0xA6B0C7)
+    static let line = Color(light: 0xE2E7F1, dark: 0x31394D)
+    static let tint = Color(light: 0x3455DB, dark: 0x99B2FF)
+    static let action = Color(rgb: 0x365BF0)
+    static let blue = Color(light: 0x365FF7, dark: 0x89AAFF)
+    static let sky = Color(light: 0xE6EDFF, dark: 0x222F57)
+    static let mist = Color(light: 0xE5F4FF, dark: 0x1D374D)
+    static let green = Color(light: 0x007E69, dark: 0x63DFC3)
+    static let mint = Color(light: 0xD6F5E9, dark: 0x123C38)
+    static let orange = Color(light: 0xAC510B, dark: 0xFFC284)
+    static let apricot = Color(light: 0xFFEACD, dark: 0x482F22)
+    static let violet = Color(light: 0x7343CD, dark: 0xC4A5FF)
+    static let lilac = Color(light: 0xEDE6FF, dark: 0x382852)
+    static let shadow = Color(light: 0x0F2654, dark: 0x000000)
+}
+
+extension Color {
+    init(rgb: UInt32) {
+        self.init(.sRGB, red: Double(rgb >> 16) / 255, green: Double((rgb >> 8) & 255) / 255,
+                  blue: Double(rgb & 255) / 255, opacity: 1)
+    }
+
+    init(light: UInt32, dark: UInt32) {
+        self.init(uiColor: UIColor { traits in
+            let color = traits.userInterfaceStyle == .dark ? dark : light
+            return UIColor(red: CGFloat(color >> 16) / 255, green: CGFloat((color >> 8) & 255) / 255,
+                           blue: CGFloat(color & 255) / 255, alpha: 1)
+        })
+    }
+}
+
+extension Font {
+    static func rounded(_ style: TextStyle, _ weight: Weight = .semibold) -> Font {
+        .system(style, design: .rounded, weight: weight)
+    }
+}
+
+extension View {
+    func surface(_ background: Color = Paint.paper, radius: CGFloat = 24, padding: CGFloat = 18) -> some View {
+        self.padding(padding)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(background, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+    }
+
+    func pageBackground() -> some View {
+        self.background(Paint.canvas.ignoresSafeArea())
+            .foregroundStyle(Paint.ink)
+    }
+
+    func sheetTitle(_ title: String) -> some View {
+        self.navigationTitle(title).navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(Paint.canvas, for: .navigationBar)
+    }
+}
+
+struct TouchStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reducedMotion
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(configuration.isPressed ? 0.8 : 1)
+            .scaleEffect(configuration.isPressed && !reducedMotion ? 0.976 : 1)
+            .animation(reducedMotion ? nil : .easeOut(duration: 0.16), value: configuration.isPressed)
+    }
+}
+
+struct ActionStyle: ButtonStyle {
+    var secondary = false
+    @Environment(\.isEnabled) private var enabled
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.rounded(.headline, .bold))
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity, minHeight: 52)
+            .padding(.horizontal, 12)
+            .foregroundStyle(secondary ? Paint.tint : Color.white)
+            .background(secondary ? Paint.sky : Paint.action, in: Capsule())
+            .contentShape(Capsule())
+            .opacity(enabled ? (configuration.isPressed ? 0.78 : 1) : 0.45)
+    }
+}
+
+struct SectionHeading<Trailing: View>: View {
+    let title: String
+    @ViewBuilder var trailing: () -> Trailing
+
+    init(_ title: String, @ViewBuilder trailing: @escaping () -> Trailing) {
+        self.title = title
+        self.trailing = trailing
+    }
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Text(title).font(.rounded(.title3, .bold)).tracking(-0.3)
+            Spacer(minLength: 4)
+            trailing().font(.rounded(.subheadline)).foregroundStyle(Paint.tint)
+        }
+    }
+}
+
+struct TileIcon: View {
+    let symbol: String
+    var color = Paint.tint
+    var background = Paint.sky
+    var size: CGFloat = 44
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.system(size: size * 0.44, weight: .semibold))
+            .foregroundStyle(color)
+            .frame(width: size, height: size)
+            .background(background, in: RoundedRectangle(cornerRadius: size * 0.34, style: .continuous))
+            .accessibilityHidden(true)
+    }
+}
+
+struct Forward: View {
+    var body: some View {
+        Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(Paint.faint)
+            .accessibilityHidden(true)
+    }
+}
+
+struct RowLink: View {
+    var icon: String
+    var title: String
+    var detail: String?
+    var color = Paint.tint
+    var fill = Paint.sky
+    var action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 13) {
+                TileIcon(symbol: icon, color: color, background: fill, size: 40)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(title).font(.rounded(.body))
+                    if let detail {
+                        Text(detail).font(.subheadline).foregroundStyle(Paint.dim).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                Spacer(minLength: 0)
+                Forward()
+            }
+            .foregroundStyle(Paint.ink)
+            .padding(.vertical, 9)
+            .contentShape(.rect)
+        }
+        .buttonStyle(TouchStyle())
+    }
+}
+
+struct Hairline: View {
+    var body: some View { Rectangle().fill(Paint.line).frame(height: 0.7).accessibilityHidden(true) }
+}
+
+struct Footnote: View {
+    let text: String
+    var icon: String = "info.circle"
+
+    init(_ text: String, icon: String = "info.circle") {
+        self.text = text
+        self.icon = icon
+    }
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 7) {
+            Image(systemName: icon).accessibilityHidden(true)
+            Text(text).fixedSize(horizontal: false, vertical: true)
+        }
+        .font(.footnote)
+        .foregroundStyle(Paint.dim)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+struct SheetBody<Content: View>: View {
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) { content() }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 20)
+                .padding(.top, 14)
+                .padding(.bottom, 30)
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .pageBackground()
+    }
+}
