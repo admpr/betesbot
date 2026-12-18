@@ -194,15 +194,20 @@ struct ComparisonCard: View {
 struct ReadingPair: View {
     let start: Reading
     let finish: Reading
+    @Environment(\.dynamicTypeSize) private var type
     var body: some View {
-        HStack(spacing: 10) {
+        let layout = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+                                             : AnyLayout(HStackLayout(spacing: 10))
+        layout {
             value(start)
-            Spacer(minLength: 0)
-            Image(systemName: "arrow.right").font(.caption.weight(.bold)).foregroundStyle(Paint.faint)
-            Spacer(minLength: 0)
+            if !type.isAccessibilitySize {
+                Spacer(minLength: 0)
+                Image(systemName: "arrow.right").font(.caption.weight(.bold)).foregroundStyle(Paint.faint)
+                Spacer(minLength: 0)
+            }
             value(finish)
-            Spacer(minLength: 0)
-            VStack(alignment: .trailing, spacing: 3) {
+            if type.isAccessibilitySize { Hairline() } else { Spacer(minLength: 0) }
+            VStack(alignment: type.isAccessibilitySize ? .leading : .trailing, spacing: 3) {
                 Text((finish.mmol - start.mmol).change).font(.rounded(.title2, .bold)).foregroundStyle(Paint.tint)
                 Text("mmol/L").font(.footnote).foregroundStyle(Paint.dim)
             }

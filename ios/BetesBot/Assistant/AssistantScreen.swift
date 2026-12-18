@@ -7,12 +7,13 @@ struct AssistantScreen: View {
     @State private var pending: String?
     @State private var request: Task<Void, Never>?
     @FocusState private var focused: Bool
-    private let prompts = [
-        ("clock.arrow.circlepath", "What happened after breakfast yesterday?"),
-        ("figure.strengthtraining.traditional", "Keep checking my gym breakfasts"),
-        ("point.3.connected.trianglepath.dotted", "Show me a morning that doesn’t fit"),
-        ("note.text", "Put this in my appointment notes")
-    ]
+    private var followUps: [DiarySuggestion] {
+        if case .timing = model.conversation.last?.response.page { return [] }
+        let asked = Set(model.conversation.map(\.prompt))
+        let available = model.diary.suggestions()
+        return [.evidence, .exception, .visit, .yesterday, .compare, .today]
+            .filter { available.contains($0) && !asked.contains($0.question) }
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -44,12 +45,10 @@ struct AssistantScreen: View {
                                     ProgressView()
                                     Text("Checking your diary…").font(.subheadline).foregroundStyle(Paint.dim)
                                 }
-                            } else {
+                            } else if !followUps.isEmpty {
                                 ScrollView(.horizontal, showsIndicators: false) {
                                     HStack {
-                                        quickPrompt("Which mornings counted?")
-                                        quickPrompt("Find an exception")
-                                        quickPrompt("Prepare a visit note")
+                                        ForEach(followUps.prefix(2)) { quickPrompt($0) }
                                     }
                                 }
                             }
@@ -87,7 +86,8 @@ struct AssistantScreen: View {
     }
 
     private var welcome: some View {
-        VStack(spacing: 16) {
+        let prompts = model.diary.suggestions().prefix(3)
+        return VStack(spacing: 16) {
             VStack(spacing: 8) {
                 ZStack {
                     Circle().fill(.radialGradient(colors: [Paint.sky, Paint.canvas.opacity(0)],
@@ -103,32 +103,50 @@ struct AssistantScreen: View {
                     .font(.rounded(.footnote, .medium)).foregroundStyle(Paint.dim)
             }.frame(maxWidth: .infinity).padding(.vertical, 5)
             if let pending = model.diary.pendingMorning {
-                PromptCard(eyebrow: "One detail missing", title: "Check your breakfast time",
+                PromptCard(eyebrow: "Breakfast · \(pending.time.shortDay)", title: "When did you eat?",
                            subject: model.diary.entry(pending.id)) {
                     model.openTiming(pending.id)
                 }.accessibilityIdentifier("assistantCheck")
             }
-            VStack(spacing: 0) {
-                ForEach(prompts.indices, id: \.self) { i in
-                    if i != 0 { Hairline().padding(.leading, 35) }
-                    Button { send(prompts[i].1) } label: {
-                        HStack(spacing: 13) {
-                            Image(systemName: prompts[i].0).font(.system(size: 16, weight: .semibold))
-                                .foregroundStyle(Paint.tint).frame(width: 24)
-                            Text(prompts[i].1).font(.rounded(.subheadline, .semibold))
-                                .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                            Spacer(minLength: 0)
-                            Image(systemName: "arrow.up.left").font(.caption.weight(.bold)).foregroundStyle(Paint.faint)
-                        }
-                        .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
-                        .padding(.vertical, 4)
-                        .contentShape(.rect)
-                    }.buttonStyle(TouchStyle()).accessibilityIdentifier("ask.\(i)")
+            if prompts.isEmpty {
+                if let recent = [model.diary.entries.map(\.time).max(), model.diary.glucose.latest?.time].compactMap({ $0 }).max() {
+                    RowLink(icon: "book.pages", title: "Open \(recent.longDay)", detail: "Most recent records") {
+                        model.day = recent
+                        model.show(.diary)
+                    }.surface(padding: 15)
+                } else if !model.isDemo {
+                    RowLink(icon: "square.and.arrow.down", title: "Add records to get started",
+                            detail: "LibreView and Apple Health") {
+                        model.open(.sources)
+                    }.surface(padding: 15)
                 }
+            } else {
+                starterList(prompts)
             }
-            .padding(.horizontal, 16).padding(.vertical, 4)
-            .background(Paint.paper, in: RoundedRectangle(cornerRadius: 25, style: .continuous))
         }
+    }
+
+    private func starterList(_ prompts: ArraySlice<DiarySuggestion>) -> some View {
+        VStack(spacing: 0) {
+            ForEach(prompts) { prompt in
+                if prompt != prompts.first { Hairline().padding(.leading, 35) }
+                Button { send(prompt.question) } label: {
+                    HStack(spacing: 13) {
+                        Image(systemName: prompt.symbol).font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(Paint.tint).frame(width: 24)
+                        Text(prompt.question).font(.rounded(.subheadline, .semibold))
+                            .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 0)
+                        Image(systemName: "arrow.up.left").font(.caption.weight(.bold)).foregroundStyle(Paint.faint)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+                    .padding(.vertical, 4)
+                    .contentShape(.rect)
+                }.buttonStyle(TouchStyle()).accessibilityIdentifier("ask.\(prompt.id)")
+            }
+        }
+        .padding(.horizontal, 16).padding(.vertical, 4)
+        .background(Paint.paper, in: RoundedRectangle(cornerRadius: 25, style: .continuous))
     }
 
     private var composer: some View {
@@ -166,7 +184,9 @@ struct AssistantScreen: View {
                 BotMark(size: 32)
                 Text("BetesBot").font(.rounded(.headline, .bold))
                 Spacer()
-                Text(exchange.usedModel ? "On-device model" : "On device").font(.rounded(.caption)).foregroundStyle(Paint.dim)
+                if exchange.usedModel {
+                    Text("On-device model").font(.rounded(.caption)).foregroundStyle(Paint.dim)
+                }
             }
             Text(reply.text).font(.body).lineSpacing(3).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
             if let first = reply.pair.first, let last = reply.pair.last {
@@ -189,10 +209,10 @@ struct AssistantScreen: View {
         }
     }
 
-    private func quickPrompt(_ text: String) -> some View {
-        Button(text) { send(text) }
+    private func quickPrompt(_ prompt: DiarySuggestion) -> some View {
+        Button(prompt.shortLabel) { send(prompt.question) }
             .font(.rounded(.subheadline)).foregroundStyle(Paint.tint)
-            .padding(.horizontal, 13).frame(height: 42).background(Paint.paper, in: Capsule())
+            .padding(.horizontal, 13).frame(minHeight: 44).background(Paint.paper, in: Capsule())
             .buttonStyle(TouchStyle())
     }
 

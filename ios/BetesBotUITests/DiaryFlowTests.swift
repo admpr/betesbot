@@ -277,7 +277,7 @@ final class DiaryFlowTests: XCTestCase {
         start()
         tap("tab.Assistant")
         capture("Assistant")
-        tap("ask.2")
+        tap("ask.exception")
         check("still counted")
         capture("Exception")
         tap("answerAction")

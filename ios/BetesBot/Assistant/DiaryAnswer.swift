@@ -112,15 +112,13 @@ extension Diary {
             return DiaryAnswer("There’s no clear difference between the two medians to test. We can still look at individual mornings.",
                                link: "Review mornings", page: .investigation)
         }
-        let lower: Morning.Outcome = first < second ? .breakfastFirst : .workoutFirst
         let larger = max(first, second)
-        let candidates = report.included.filter { $0.outcome == lower && ($0.change ?? -.infinity) > larger }
-        guard let day = candidates.max(by: { ($0.change ?? 0) < ($1.change ?? 0) }),
+        guard let day = report.exception,
               let start = day.start, let end = day.end, let delta = day.change else {
             return DiaryAnswer("No morning in the lower-median group exceeded the other group’s median.",
                                link: "Review mornings", page: .investigation)
         }
-        let group = lower == .breakfastFirst ? "Breakfast came first" : "The workout came first"
+        let group = day.outcome == .breakfastFirst ? "Breakfast came first" : "The workout came first"
         return DiaryAnswer("\(group) on \(day.time.shortDay), but glucose changed by \(delta.change) mmol/L. That exceeds the other group’s median of \(larger.change). The recipe and portion matched, so this morning still counted.",
                            link: "Inspect this morning", page: .record(day.id), pair: [start, end])
     }
