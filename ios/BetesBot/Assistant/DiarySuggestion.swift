@@ -1,7 +1,7 @@
 import Foundation
 
 enum DiarySuggestion: String, Identifiable {
-    case yesterday, compare, evidence, exception, visit, today
+    case yesterday, compare, evidence, exception, visit, today, month
 
     var id: String { rawValue }
     var shortLabel: String {
@@ -12,6 +12,7 @@ enum DiarySuggestion: String, Identifiable {
         case .exception: "Find an exception"
         case .visit: "Draft a visit note"
         case .today: "Today’s diary"
+        case .month: "Last 30 days"
         }
     }
 
@@ -23,6 +24,7 @@ enum DiarySuggestion: String, Identifiable {
         case .exception: "Show me a morning that doesn’t fit"
         case .visit: "Draft a visit note"
         case .today: "Show today’s diary"
+        case .month: "Summarize my last 30 days of meals and workouts"
         }
     }
 
@@ -34,6 +36,7 @@ enum DiarySuggestion: String, Identifiable {
         case .exception: "point.3.connected.trianglepath.dotted"
         case .visit: "note.text"
         case .today: "book.pages"
+        case .month: "calendar"
         }
     }
 }
@@ -42,6 +45,7 @@ extension Diary {
     func suggestions(today: Date = .now) -> [DiarySuggestion] {
         let day = demoDay ?? today
         var suggestions: [DiarySuggestion] = []
+        if demoDay != nil && entries.contains(where: { $0.source == .fictional }) { suggestions.append(.month) }
         let yesterday = entries(on: day.shifted(days: -1)).filter { $0.meal?.period == .breakfast }
         if yesterday.count == 1 { suggestions.append(.yesterday) }
         let report = comparison

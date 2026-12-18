@@ -20,7 +20,12 @@ function optionalNumber(n, min, max) {
   requireValid(n == null || number(n, min, max))
 }
 function snapshot(s) {
-  fields(s, ['status', 'first', 'second', 'pending', 'mornings', 'today', 'yesterday'])
+  fields(s, ['status', 'first', 'second', 'pending', 'mornings', 'today', 'yesterday', 'month'])
+  if (s.month != null) {
+    const keys = ['meals', 'carbs', 'workouts', 'minutes', 'injectionLogs', 'readings']
+    fields(s.month, keys)
+    for (const key of keys) requireValid(Number.isInteger(s.month[key]) && number(s.month[key], 0, 1000000))
+  }
   requireValid(['active', 'paused', 'stopped', 'none'].includes(s.status) && typeof s.pending === 'boolean')
   optionalNumber(s.first, -100, 100)
   optionalNumber(s.second, -100, 100)

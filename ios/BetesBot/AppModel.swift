@@ -14,7 +14,7 @@ enum AppTab: String, CaseIterable {
 }
 
 enum Page: Hashable, Identifiable {
-    case calendar, chart, add, notes, investigation, reviews, demo, demoReply, demoAI
+    case calendar, chart, add, notes, investigation, reviews, demo, demoReply, demoAI, presentation
     case watch, range, libre, healthImport, meal(String?)
     case edit(LogKind, String?), photo, sources, match(String, String)
     case reminders, breakfastReminder, markBreakfast(String, Double), recipes, useRecipe(String)
@@ -44,6 +44,17 @@ final class AppModel {
     private let storage: DiaryStorage?
     private var toastTask: Task<Void, Never>?
     private var notificationTask: Task<Void, Never>?
+    // A presentation never replaces either archive. Keep the return point in memory only.
+    private struct Presentation {
+        let mode: DiaryMode
+        let diary: Diary
+        let day: Date
+        let liveLink: LibreLink?
+    }
+    private var presentation: Presentation?
+    var presentingMonth: Bool { presentation != nil }
+    var livePreview: Bool { presentation?.liveLink?.key != nil }
+    var displayLink: LibreLink? { isDemo ? presentation?.liveLink : diary.libreLink }
 
     init(volatile: Bool = false, staged: Bool = false, feed: LibreFeed? = nil, healthSync: HealthSync? = nil) {
         #if DEBUG
@@ -145,7 +156,7 @@ final class AppModel {
         }
         copy.clearInvalidChecks()
         do {
-            try storage?.write(copy, mode: mode)
+            if !presentingMonth { try storage?.write(copy, mode: mode) }
             let old = diary.notificationDates
             if diary.healthLink != nil && copy.healthLink == nil { health.invalidate() }
             let refreshBot = isDemo && demoAI.botEnabled &&
@@ -173,6 +184,7 @@ final class AppModel {
     }
 
     func selectMode(_ mode: DiaryMode) {
+        guard !presentingMonth else { endPresentation(); return }
         do {
             let next = try storage?.read(mode) ?? (mode == .demo ? DemoDiary.make() : Diary())
             if storage != nil { UserDefaults.standard.set(mode.rawValue, forKey: "diaryMode") }
@@ -194,11 +206,56 @@ final class AppModel {
     }
 
     func resetDemo(staged: Bool) {
-        guard isDemo, change(nil, { $0 = DemoDiary.make(staged: staged) }) else { return }
+        let month = presentingMonth
+        guard isDemo, change(nil, { $0 = month ? DemoDiary.month(staged: staged) : DemoDiary.make(staged: staged) }) else { return }
         conversation = []
         entryToReveal = nil
         revealAfterDismissal = nil
         day = diary.demoDay ?? .now
         show(.diary)
+    }
+
+    func presentMonth(live: Bool) {
+        guard !presentingMonth, !loadFailed else { return }
+        var link: LibreLink?
+        if live {
+            if isDemo {
+                link = try? storage?.read(.personal).libreLink
+            } else {
+                link = diary.libreLink
+            }
+            guard link?.key != nil else {
+                error = "Connect LibreLinkUp in the private diary first, or start with sample readings."
+                return
+            }
+        }
+        let previous = Presentation(mode: mode, diary: diary, day: day, liveLink: link)
+        clearPresentationState()
+        presentation = previous
+        mode = .demo
+        diary = DemoDiary.month()
+        day = diary.demoDay ?? .now
+        demoAI.review(diary)
+        show(.diary)
+    }
+
+    func endPresentation() {
+        guard let previous = presentation else { return }
+        clearPresentationState()
+        demoAI.disconnect()
+        presentation = nil
+        mode = previous.mode
+        diary = previous.diary
+        day = previous.day
+        show(.diary)
+    }
+
+    private func clearPresentationState() {
+        libre.invalidate()
+        health.invalidate()
+        conversation = []
+        message = nil
+        entryToReveal = nil
+        revealAfterDismissal = nil
     }
 }

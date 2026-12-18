@@ -132,7 +132,7 @@ final class DiaryFlowTests: XCTestCase {
     func testDemoLinkRequiresCurrentCodeThenManualConfirmation() throws {
         start()
         tap("tab.Settings")
-        tap("Demo controls")
+        tap("demoControls")
         tap("pairReply")
         let code = app.staticTexts["demoCode"]
         XCTAssertTrue(code.waitForExistence(timeout: 5))
@@ -157,7 +157,7 @@ final class DiaryFlowTests: XCTestCase {
     func testDemoLinkCannotBypassLeavingTheInvitationScreen() throws {
         start()
         tap("tab.Settings")
-        tap("Demo controls")
+        tap("demoControls")
         tap("pairReply")
         let code = app.staticTexts["demoCode"]
         XCTAssertTrue(code.waitForExistence(timeout: 5))
@@ -366,7 +366,7 @@ final class DiaryFlowTests: XCTestCase {
         capture("VisitNote")
         tap("saveNote")
         tap("tab.Settings")
-        tap("Demo controls")
+        tap("demoControls")
         tap("syncEighth")
         check("Breakfast before or after training?")
         capture("Eighth")
@@ -377,10 +377,25 @@ final class DiaryFlowTests: XCTestCase {
         capture("History")
     }
 
+    func testPresentationCalendarAndExit() {
+        start()
+        tap("diaryMode")
+        tap("presentMonth")
+        tap("presentSamples")
+        tap("monthDay.-1")
+        check("Demo insulin")
+        capture("SampleHistory")
+        tap("diaryMode")
+        tap("presentMonth")
+        tap("endPresentation")
+        XCTAssertTrue(app.buttons["breakfastCheck"].waitForExistence(timeout: 4))
+        XCTAssertFalse(app.buttons["monthDay.-1"].exists)
+    }
+
     func testDemoAIConnectionIsInDemoControls() {
         start()
         tap("tab.Settings")
-        tap("Demo controls")
+        tap("demoControls")
         tap("demoAISetup")
         check("Demo connection")
         XCTAssertFalse(app.buttons["connectDemoAI"].isEnabled)

@@ -90,6 +90,10 @@ struct DemoScreen: View {
                         .accessibilityIdentifier("advanceDemo")
                 }.surface(padding: 15)
                 VStack(spacing: 0) {
+                    RowLink(icon: "calendar", title: model.presentingMonth ? "End presentation" : "Present 30 days") {
+                        model.open(.presentation)
+                    }.accessibilityIdentifier("presentMonth")
+                    Hairline()
                     RowLink(icon: "sparkles", title: model.demoAI.client == nil ? "Connect AI" : "AI connection",
                             detail: model.demoAI.client == nil ? nil : model.demoAI.summary) {
                         model.open(.demoAI)
@@ -108,7 +112,7 @@ struct DemoScreen: View {
                         }
                         Hairline()
                     }
-                    if step == .review && model.diary.entry("meal-7") == nil {
+                    if !model.presentingMonth && step == .review && model.diary.entry("meal-7") == nil {
                         RowLink(icon: "arrow.down.circle", title: "Sync an eighth morning") {
                             if model.change("An earlier breakfast arrived in a late sync.", { DemoDiary.addEarlierMorning(to: &$0) }) {
                                 model.show(.insights)
@@ -128,7 +132,8 @@ struct DemoScreen: View {
                         }.accessibilityIdentifier("resetCheck")
                     }
                 }.surface(padding: 15)
-                Footnote("Fictional records only. Your private diary stays separate.", icon: "play.circle")
+                Footnote(model.livePreview ? "Only today’s Libre graph is real. The diary is fictional." :
+                         "Fictional records only. Your private diary stays separate.", icon: "play.circle")
             }
         }
         .sheetTitle("Demo diary")

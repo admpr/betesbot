@@ -16,21 +16,25 @@ struct SettingsScreen: View {
                         Text(model.mode.name).font(.rounded(.subheadline)).foregroundStyle(Paint.tint)
                     }
                 }
-                Text(model.isDemo
+                Text(model.presentingMonth ? "Temporary demo. Your saved diaries stay separate." : model.isDemo
                      ? "Fictional records, separate from your private diary."
                      : "Your diary stays on this iPhone.")
                     .font(.subheadline).foregroundStyle(Paint.dim)
-                Button(model.isDemo ? "Open private diary" : "Open demo diary") {
+                Button(model.presentingMonth ? "End presentation" : model.isDemo ? "Open private diary" : "Open demo diary") {
                     model.selectMode(model.isDemo ? .personal : .demo)
                 }
                 .buttonStyle(ActionStyle(secondary: true))
                 .accessibilityIdentifier("switchDiary")
             }.surface()
             VStack(spacing: 0) {
+                if !model.presentingMonth {
+                    RowLink(icon: "calendar", title: "Present 30 days") { model.open(.presentation) }
+                    Hairline()
+                }
                 if model.isDemo {
                     RowLink(icon: "play.circle.fill", title: "Demo controls") {
                         model.open(.demo)
-                    }
+                    }.accessibilityIdentifier("demoControls")
                 } else {
                     RowLink(icon: "square.and.arrow.down", title: "Data sources", detail: "FreeStyle Libre and Apple Health") {
                         model.open(.sources)

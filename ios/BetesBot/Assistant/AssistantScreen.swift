@@ -11,7 +11,7 @@ struct AssistantScreen: View {
         if case .timing = model.conversation.last?.response.page { return [] }
         let asked = Set(model.conversation.map(\.prompt))
         let available = model.diary.suggestions()
-        return [.evidence, .exception, .visit, .yesterday, .compare, .today]
+        return [.month, .evidence, .exception, .visit, .yesterday, .compare, .today]
             .filter { available.contains($0) && !asked.contains($0.question) }
     }
 

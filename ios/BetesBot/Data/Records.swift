@@ -7,7 +7,7 @@ enum DiaryMode: String, Codable, CaseIterable {
 }
 
 enum Source: Codable, Equatable {
-    case manual, recipe, photo, libreView, libreLinkUp
+    case manual, recipe, photo, libreView, libreLinkUp, fictional
     case health(String)
 
     var name: String {
@@ -17,6 +17,7 @@ enum Source: Codable, Equatable {
         case .photo: "Meal photo"
         case .libreView: "LibreView"
         case .libreLinkUp: "LibreLinkUp"
+        case .fictional: "Fictional"
         case .health(let name): name.isEmpty ? "Apple Health" : name
         }
     }

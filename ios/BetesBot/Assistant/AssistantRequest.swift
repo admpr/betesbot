@@ -35,6 +35,12 @@ extension AppModel {
             }
         }
 
+        if presentingMonth, prompt == DiarySuggestion.month.question,
+           let month = DemoAISnapshot.Month(diary: diary) {
+            conversation.append(Exchange(prompt: prompt, response: DiaryAnswer(month.summary),
+                                         usedModel: false, localFallback: fallback))
+            return
+        }
         let result = await DiaryLanguage.classify(prompt)
         guard !Task.isCancelled, session == demoAI.session else { return }
         conversation.append(Exchange(prompt: prompt, response: diary.answer(for: result.intent),
