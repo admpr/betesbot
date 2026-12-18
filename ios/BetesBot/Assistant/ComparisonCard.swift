@@ -4,6 +4,7 @@ struct ComparisonCard: View {
     let report: Comparison
     var previous: Comparison?
     var highlight: String?
+    var review: (() -> Void)?
     @Environment(\.accessibilityReduceMotion) private var reducedMotion
     @Environment(\.dynamicTypeSize) private var type
     @State private var entered = false
@@ -52,6 +53,24 @@ struct ComparisonCard: View {
             }
             .font(.rounded(.caption, .medium)).foregroundStyle(Paint.dim)
             .accessibilityHidden(true)
+            if let review {
+                Hairline()
+                Button(action: review) {
+                    HStack(spacing: 10) {
+                        Text(report.excluded.isEmpty
+                             ? "\(report.included.count) \(report.included.count == 1 ? "morning" : "mornings") included"
+                             : "\(report.included.count) included · \(report.excluded.count) left out")
+                            .multilineTextAlignment(.leading)
+                        Spacer(minLength: 0)
+                        Image(systemName: "arrow.right")
+                    }
+                    .font(.rounded(.subheadline, .semibold)).foregroundStyle(Paint.tint)
+                    .frame(minHeight: 44).contentShape(.rect)
+                }
+                .buttonStyle(TouchStyle()).padding(.vertical, -10)
+                .accessibilityHint("Review the individual mornings")
+                .accessibilityIdentifier("viewEvidence")
+            }
         }
         .surface()
         .onAppear {

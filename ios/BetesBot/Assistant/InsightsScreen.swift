@@ -2,6 +2,7 @@ import SwiftUI
 
 struct InsightsScreen: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var type
 
     var body: some View {
         let report = model.diary.comparison
@@ -9,25 +10,35 @@ struct InsightsScreen: View {
             VStack(alignment: .leading, spacing: 18) {
                 TopBar(title: "Insights")
                 if let watch = model.diary.watch {
-                    VStack(alignment: .leading, spacing: 10) {
-                        HStack(spacing: 6) {
-                            Image(systemName: watch.status == .active ? "arrow.triangle.2.circlepath" : "pause.circle")
-                            Text(watch.status == .active ? "Following" : watch.status.rawValue.capitalized)
-                            Text("·  \(report.included.count) mornings")
-                        }
-                        .font(.rounded(.subheadline)).foregroundStyle(Paint.tint)
+                    VStack(alignment: .leading, spacing: 9) {
                         Text("Breakfast before or after training?")
                             .font(.rounded(.title, .bold)).tracking(-0.75)
-                        Text(model.diary.watchDescription).font(.subheadline).foregroundStyle(Paint.dim)
+                        let header = type >= .xxxLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+                                                      : AnyLayout(HStackLayout(spacing: 5))
+                        header {
+                            Text(model.diary.watchedMeal).font(.subheadline).foregroundStyle(Paint.dim)
+                            if type < .xxxLarge { Spacer(minLength: 4) }
+                            Button { model.open(.watch) } label: {
+                                HStack(spacing: 5) {
+                                    Image(systemName: watch.status == .active ? "arrow.triangle.2.circlepath" : "pause.circle")
+                                    Text(watch.status == .active ? "Following" : watch.status.rawValue.capitalized)
+                                    Image(systemName: "chevron.down").font(.caption2.weight(.bold))
+                                }
+                                .font(.rounded(.footnote, .bold)).foregroundStyle(Paint.tint)
+                                .padding(.horizontal, 10).padding(.vertical, 7)
+                                .background(Paint.sky, in: Capsule()).frame(minHeight: 44)
+                                .contentShape(.rect)
+                            }.buttonStyle(TouchStyle()).padding(.vertical, -6)
+                                .accessibilityHint("Manage this question")
+                                .accessibilityIdentifier("manageWatch")
+                        }
                     }
                     .padding(.horizontal, 2)
-                    ComparisonCard(report: report, previous: watch.previous)
+                    ComparisonCard(report: report, previous: watch.previous) { model.open(.investigation) }
                     if let pending = model.diary.pendingMorning {
-                        PromptCard(eyebrow: "Check \(pending.time.shortDay)", title: "When did you start breakfast?") {
+                        PromptCard(eyebrow: "Breakfast · \(pending.time.shortDay)", title: "When did you start eating?") {
                             model.openTiming(pending.id)
                         }
-                    } else if let latest = watch.reviews?.first {
-                        LatestReview(event: latest)
                     }
                     if model.diary.shouldOfferBreakfastReminder() {
                         let count = model.diary.missingBreakfastTimes()
@@ -37,25 +48,6 @@ struct InsightsScreen: View {
                             model.open(.breakfastReminder)
                         }.surface(padding: 15)
                     }
-                    VStack(spacing: 0) {
-                        RowLink(icon: "chart.bar.xaxis", title: "See the evidence",
-                                detail: "\(report.included.count) included · \(report.excluded.count) excluded") {
-                            model.open(.investigation)
-                        }
-                        .accessibilityIdentifier("viewEvidence")
-                        Hairline()
-                        RowLink(icon: "slider.horizontal.3", title: "Manage question",
-                                detail: watch.status == .active ? "Pause, stop or change breakfast" : "Resume or choose a breakfast") {
-                            model.open(.watch)
-                        }
-                        .accessibilityIdentifier("manageWatch")
-                        if let latest = watch.reviews?.first, model.diary.pendingMorning != nil {
-                            Hairline()
-                            RowLink(icon: "clock.arrow.circlepath", title: "Review history", detail: latest.decision.title) {
-                                model.open(.reviews)
-                            }.accessibilityIdentifier("reviewHistory")
-                        }
-                    }.surface(padding: 15)
                 } else {
                     VStack(alignment: .leading, spacing: 15) {
                         BotMark(size: 66)
@@ -65,15 +57,19 @@ struct InsightsScreen: View {
                         Button("Choose a breakfast") { model.open(.watch) }.buttonStyle(ActionStyle())
                     }.surface()
                 }
-                SectionHeading("For your next visit") { EmptyView() }
                 VStack(spacing: 0) {
-                    RowLink(icon: "note.text", title: "Visit note", detail: "Review and edit your draft",
+                    if let latest = model.diary.watch?.reviews?.first {
+                        RowLink(icon: "clock.arrow.circlepath", title: "Review history", detail: latest.trigger) {
+                            model.open(.reviews)
+                        }.accessibilityIdentifier("reviewHistory")
+                        Hairline()
+                    }
+                    RowLink(icon: "note.text", title: "Visit note",
                             color: Paint.violet, fill: Paint.lilac) { model.open(.notes) }
                         .accessibilityIdentifier("visitNote")
                     if model.isDemo {
                         Hairline()
                         RowLink(icon: "arrow.up.and.down.text.horizontal", title: "Range review",
-                                detail: model.diary.reviewRange == nil ? "Optional · Fictional readings" : "Review dates and gaps",
                                 color: Paint.green, fill: Paint.mint) { model.open(.range) }
                             .accessibilityIdentifier("rangeReview")
                     }
@@ -98,11 +94,7 @@ struct InvestigationScreen: View {
                         Footnote("This question is \(watch.status.rawValue). The results below are saved from the last review.", icon: "pause.circle")
                     }
                 }
-                ComparisonCard(report: report, previous: watch.previous)
-                Text(report.summary).font(.rounded(.body, .semibold)).padding(.horizontal, 3)
-                if let latest = watch.reviews?.first {
-                    LatestReview(event: latest)
-                }
+                Text(report.summary).font(.rounded(.body, .semibold)).surface(Paint.sky)
                 if !report.included.isEmpty {
                     SectionHeading("Included (\(report.included.count))") {
                         Text("Change · mmol/L").foregroundStyle(Paint.dim).font(.footnote)
@@ -121,8 +113,6 @@ struct InvestigationScreen: View {
                     }
                     .padding(.top, 10).font(.subheadline).foregroundStyle(Paint.dim)
                 }.font(.rounded(.headline)).surface()
-                Button("Review visit note") { model.open(.notes) }.buttonStyle(ActionStyle())
-                Button("Manage question") { model.open(.watch) }.buttonStyle(ActionStyle(secondary: true))
             } else {
                 ContentUnavailableView("No saved question", systemImage: "questionmark.bubble")
                 Button("Choose a breakfast") { model.open(.watch) }.buttonStyle(ActionStyle())
@@ -134,11 +124,13 @@ struct InvestigationScreen: View {
 }
 
 extension Diary {
-    var watchDescription: String {
+    var watchedMeal: String {
         guard let watch, let recipe = recipes.first(where: { $0.id == watch.recipeID }) else { return "Saved breakfast" }
         let meal = Meal(name: recipe.name, period: .breakfast, carbs: nil, servings: watch.servings, unit: recipe.unit)
-        return "\(recipe.name) · \(meal.portion) · Morning workouts"
+        return "\(recipe.name) · \(meal.portion)"
     }
+
+    var watchDescription: String { "\(watchedMeal) · Morning workouts" }
 }
 
 struct WatchScreen: View {
