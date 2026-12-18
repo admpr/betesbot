@@ -4,6 +4,8 @@ struct MealEditor: View {
     @Environment(AppModel.self) private var model
     let id: String?
     var initialRecipeID: String?
+    // Keep the entry identity when navigating back from a suggested nutrition match.
+    @State private var draftID = UUID().uuidString
     @State private var name = ""
     @State private var period = MealPeriod.breakfast
     @State private var time = Date()
@@ -17,7 +19,7 @@ struct MealEditor: View {
     @State private var loaded = false
     @State private var error: String?
 
-    private var original: Entry? { id.flatMap(model.diary.entry) }
+    private var original: Entry? { model.diary.entry(id ?? draftID) }
     private var selected: Recipe? { model.diary.recipes.first { $0.id == recipeID } }
     private var nutrition: Entry? { original?.meal?.nutritionID.flatMap(model.diary.entry) }
 
@@ -48,17 +50,19 @@ struct MealEditor: View {
                     }.labelsHidden().accessibilityIdentifier("mealPeriod")
                 }
                 Hairline()
-                if original?.meal?.timing != .confirmed && original != nil || timing != .confirmed {
+                HStack {
+                    Text("Time").font(.rounded(.subheadline))
+                    Spacer()
                     Picker("Time represents", selection: $timing) {
                         Text("Time eaten").tag(MealTiming.confirmed)
                         Text("Saved time").tag(MealTiming.recorded)
                         Text("Unknown").tag(MealTiming.unknown)
-                    }.pickerStyle(.segmented)
+                    }.labelsHidden().accessibilityIdentifier("mealTiming")
                 }
                 if timing != .unknown {
                     TimeRow(label: timing == .confirmed ? "Ate at" : "Saved at", time: $time)
                 } else {
-                    Text("The original save time stays in the diary. This meal won’t be compared.")
+                        Text("The save time stays in the diary. This meal won’t be compared.")
                         .font(.footnote).foregroundStyle(Paint.dim)
                 }
             }
@@ -86,8 +90,8 @@ struct MealEditor: View {
                 } else {
                     TextRow(title: "Total carbs", placeholder: "Unknown", text: $carbs,
                             number: true, suffix: "g", identifier: "mealCarbs")
-                    if let selected, let grams = selected.carbs {
-                        Text("\(grams.compact) g per \(selected.unit) in your saved meal. Changes here apply to this entry only.")
+                    if let selected, let grams = selected.totalCarbs {
+                        Text("\(grams.compact) g carbs for \(selected.portion) in your saved meal. Changes here apply to this entry only.")
                             .font(.footnote).foregroundStyle(Paint.dim)
                     } else {
                         Text("Leave this blank if the amount is unconfirmed.").font(.footnote).foregroundStyle(Paint.dim)
@@ -100,15 +104,15 @@ struct MealEditor: View {
                 }
             }
             MemoField(value: $note, hint: "Anything different this time?")
-            if id != nil {
+            if original != nil {
                 Footnote("The original entry will stay in history. This won’t change Apple Health or your saved recipe.", icon: "clock.arrow.circlepath")
             }
         }
         .onAppear { load() }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            EditorFooter(title: id == nil ? "Save meal" : "Save correction", error: error, action: save)
+            EditorFooter(title: original == nil ? "Save meal" : "Save correction", error: error, action: save)
         }
-        .sheetTitle(id == nil ? "Log a meal" : "Edit meal")
+        .sheetTitle(original == nil ? "Log a meal" : "Edit meal")
     }
 
     private var portionBinding: Binding<String> {
@@ -125,9 +129,9 @@ struct MealEditor: View {
         return Button {
             name = recipe.name
             recipeID = recipe.id
-            portion = "1"
+            portion = recipe.amount.compact
             unit = recipe.unit
-            if original?.source.isHealth != true { carbs = recipe.carbs?.compact ?? "" }
+            if original?.source.isHealth != true { carbs = recipe.totalCarbs?.compact ?? "" }
             saveRecipe = false
             if recipe.id == DemoDiary.oats.id { period = .breakfast }
         } label: {
@@ -140,7 +144,7 @@ struct MealEditor: View {
                 }
                 VStack(alignment: .leading, spacing: 4) {
                     Text(recipe.name).font(.rounded(.subheadline, .bold))
-                    Text(recipe.carbs.map { "\($0.compact) g / \(recipe.unit)" } ?? "Carbs unknown")
+                    Text(recipe.totalCarbs.map { "\($0.compact) g / \(recipe.portion)" } ?? "Carbs unknown")
                         .font(.footnote).foregroundStyle(Paint.dim)
                 }
                 if active { Image(systemName: "checkmark.circle.fill").foregroundStyle(Paint.tint) }
@@ -163,7 +167,8 @@ struct MealEditor: View {
             name = recipe.name
             recipeID = recipe.id
             unit = recipe.unit
-            carbs = recipe.carbs?.compact ?? ""
+            portion = recipe.amount.compact
+            carbs = recipe.totalCarbs?.compact ?? ""
             if recipe.id == DemoDiary.oats.id { period = .breakfast }
         }
         guard let entry = original, let meal = entry.meal else { return }
@@ -197,7 +202,7 @@ struct MealEditor: View {
             return
         }
         let newRecipe = saveRecipe && recipeID == nil
-            ? Recipe(name: name.trimmed, unit: unit, carbs: grams.map { $0 / quantity }) : nil
+            ? Recipe(name: name.trimmed, unit: unit, carbs: grams.map { $0 / quantity }, savedAmount: quantity) : nil
         if newRecipe != nil && model.diary.recipes.contains(where: {
             $0.name.localizedCaseInsensitiveCompare(name.trimmed) == .orderedSame
         }) {
@@ -208,20 +213,23 @@ struct MealEditor: View {
                         servings: quantity, unit: unit, timing: timing, nutritionID: nutrition?.id,
                         hasDemoPhoto: original?.meal?.hasDemoPhoto ?? false)
         let date = timing == .unknown ? (original?.original.time ?? time) : time
-        let entry = Entry(id: id ?? UUID().uuidString, source: selected == nil ? .manual : .recipe,
+        guard model.isDemo || date <= .now else { error = "Choose a time in the past."; return }
+        let entry = Entry(id: id ?? draftID, source: selected == nil ? .manual : .recipe,
                           time: date, details: .meal(meal), note: note.trimmed)
-        let reason = id == nil ? "A new \(period.rawValue.lowercased()) was logged." : "You corrected the meal on \(date.shortDay)."
+        let isNew = original == nil
+        let reason = isNew ? "A new \(period.rawValue.lowercased()) was logged." : "You corrected the meal on \(date.shortDay)."
         guard model.change(reason, { diary in
             if let newRecipe { diary.recipes.append(newRecipe) }
-            if let id { diary.correct(id, to: entry.value) }
-            else { diary.addMeal(entry) }
+            if isNew { diary.addMeal(entry) }
+            else { diary.correct(entry.id, to: entry.value) }
         }) else { return }
+        if let newRecipe { recipeID = newRecipe.id; saveRecipe = false }
         model.day = date
         if let saved = model.diary.entry(entry.id), let match = model.diary.possibleMatch(for: saved) {
             model.open(.match(entry.id, match.id))
         } else {
             model.show(.diary)
-            model.toast(id == nil ? "Meal saved" : "Meal updated")
+            model.toast(isNew ? "Meal saved" : "Meal updated")
         }
     }
 }

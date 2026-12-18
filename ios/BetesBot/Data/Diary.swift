@@ -68,13 +68,13 @@ struct Diary: Codable, Equatable {
         correct(id, to: record)
     }
 
-    func possibleMatch(for entry: Entry, calendar: Calendar = .current) -> Entry? {
+    func possibleMatch(for entry: Entry, includeDismissed: Bool = false, calendar: Calendar = .current) -> Entry? {
         guard !entry.source.isHealth, let meal = entry.meal, meal.nutritionID == nil else { return nil }
         return visibleEntries.filter { candidate in
             guard candidate.source.isHealth, let other = candidate.meal, other.carbs != nil,
                   calendar.isDate(candidate.time, inSameDayAs: entry.time),
                   abs(candidate.time.timeIntervalSince(entry.time)) <= 3 * 3600,
-                  !dismissedPairs.contains(entry.id + "|" + candidate.id) else { return false }
+                  includeDismissed || !dismissedPairs.contains(entry.id + "|" + candidate.id) else { return false }
             if let a = meal.carbs, let b = other.carbs { return abs(a - b) <= max(5, a * 0.2) }
             return true
         }.min { abs($0.time.timeIntervalSince(entry.time)) < abs($1.time.timeIntervalSince(entry.time)) }

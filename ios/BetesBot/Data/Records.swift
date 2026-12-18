@@ -39,6 +39,13 @@ struct Recipe: Codable, Equatable, Identifiable {
     var unit: String
     var carbs: Double?
     var ingredients = ""
+    var savedAmount: Double?
+
+    var amount: Double { savedAmount ?? 1 }
+    var portion: String {
+        Meal(name: name, period: .other, carbs: nil, servings: amount, unit: unit).portion
+    }
+    var totalCarbs: Double? { carbs.map { $0 * amount } }
 }
 
 enum MealPeriod: String, Codable, CaseIterable, Identifiable {

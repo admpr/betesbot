@@ -46,7 +46,7 @@ struct RecipeScreen: View {
                             }
                             VStack(alignment: .leading, spacing: 6) {
                                 Text(recipe.name).font(.rounded(.headline, .bold))
-                                Text(recipe.carbs.map { "\($0.compact) g carbs per \(recipe.unit)" } ?? "Carbs unconfirmed")
+                                Text(recipe.totalCarbs.map { "\($0.compact) g carbs for \(recipe.portion)" } ?? "Carbs unconfirmed")
                                     .font(.subheadline).foregroundStyle(Paint.dim)
                                 if !recipe.ingredients.isEmpty {
                                     Text(recipe.ingredients).font(.footnote).foregroundStyle(Paint.dim)
