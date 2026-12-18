@@ -109,6 +109,8 @@ struct GlucosePlot: View {
     var range: ClosedRange<Double>?
     var selected: TraceSelection?
     var onInspect: ((TraceSelection) -> Void)?
+    /// When set, the line runs from the left edge to the right edge, and the labels keep these insets from the edges.
+    var edgeInsets: EdgeInsets?
 
     private var grid: [Double] {
         guard summary, let first = window.ticks.first, let last = window.ticks.last else { return window.ticks }
@@ -121,7 +123,9 @@ struct GlucosePlot: View {
 
     var body: some View {
         GeometryReader { proxy in
-            let width = max(1, proxy.size.width - 30)
+            let width = max(1, proxy.size.width - (edgeInsets == nil ? 30 : 0))
+            let leading = edgeInsets?.leading ?? 0
+            let trailing = edgeInsets?.trailing ?? 0
             let x: (Date) -> CGFloat = { window.x($0, width: width) }
             let y: (Double) -> CGFloat = { window.y($0, height: height) }
             ZStack(alignment: .topLeading) {
@@ -129,7 +133,7 @@ struct GlucosePlot: View {
                     Text(value.compact)
                         .font(.system(size: 11, weight: .medium, design: .rounded)).monospacedDigit()
                         .foregroundStyle(Paint.faint)
-                        .position(x: width + 20, y: y(value))
+                        .position(x: edgeInsets == nil ? width + 20 : width - trailing - 8, y: y(value) - (edgeInsets == nil ? 0 : 8))
                 }
                 Canvas { context, _ in
                     let bounds = CGRect(x: 0, y: 0, width: width, height: height)
@@ -224,7 +228,8 @@ struct GlucosePlot: View {
                     Text(label)
                         .font(.system(size: 11.5, weight: .medium, design: .rounded)).monospacedDigit()
                         .foregroundStyle(Paint.faint)
-                        .position(x: index == 0 ? 16 : width * Double(index) / Double(divisions), y: height + 12)
+                        .position(x: index == 0 ? leading + 16 : index == divisions && edgeInsets != nil ? width - trailing - 16
+                                  : width * Double(index) / Double(divisions), y: height + 12)
                 }
                 if let onInspect {
                     let inspect: (CGFloat) -> Void = { point in

@@ -96,3 +96,101 @@ struct EntryRow: View {
         return entry.source.name
     }
 }
+
+/// One diary entry on the day timeline: time, a node joined to the nodes above and below, then the details.
+struct TimelineRow: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var type
+    @ScaledMetric(relativeTo: .footnote) private var timeWidth: CGFloat = 50
+    let entry: Entry
+    let isFirst: Bool
+    let isLast: Bool
+    var compact = false
+
+    private let node: CGFloat = 40
+    private var gap: CGFloat { compact ? 8 : 12 }
+
+    var body: some View {
+        if type.isAccessibilitySize {
+            EntryRow(entry: entry, showsSource: false, compact: compact)
+        } else {
+            Button { model.open(.record(entry.id)) } label: {
+                HStack(alignment: .top, spacing: 12) {
+                    time
+                        .frame(width: timeWidth, alignment: .leading)
+                        .padding(.top, gap + 11)
+                    connector
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(entry.details.title).font(.rounded(.body, .bold))
+                            .foregroundStyle(Paint.ink).fixedSize(horizontal: false, vertical: true)
+                        Text(entry.details.amount).font(.subheadline).foregroundStyle(Paint.dim)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(.top, gap + 1).padding(.bottom, gap)
+                    Spacer(minLength: 0)
+                }
+                // Lets the connector line fill the full row height.
+                .fixedSize(horizontal: false, vertical: true)
+                .multilineTextAlignment(.leading)
+                .contentShape(.rect)
+            }
+            .buttonStyle(TouchStyle())
+            .accessibilityValue(source)
+            .accessibilityIdentifier("entry.\(entry.id)")
+        }
+    }
+
+    /// The node with a line to the previous entry above it and to the next entry below it.
+    private var connector: some View {
+        VStack(spacing: 0) {
+            Rectangle().fill(isFirst ? .clear : Paint.line).frame(width: 2, height: gap)
+            nodeIcon
+            Rectangle().fill(isLast ? .clear : Paint.line).frame(width: 2).frame(maxHeight: .infinity)
+        }
+        .frame(width: node)
+        .accessibilityHidden(true)
+    }
+
+    @ViewBuilder private var nodeIcon: some View {
+        if entry.meal?.hasDemoPhoto == true {
+            Image("Oats").resizable().scaledToFill().frame(width: node, height: node).clipShape(Circle())
+        } else {
+            Image(systemName: entry.details.symbol)
+                .font(.system(size: node * 0.42, weight: .semibold))
+                .foregroundStyle(entry.details.color)
+                .frame(width: node, height: node)
+                .background(entry.details.fill, in: Circle())
+        }
+    }
+
+    private var time: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(clock).font(.rounded(.footnote, .semibold)).monospacedDigit().foregroundStyle(Paint.ink)
+            if let note {
+                Text(note).font(.rounded(.caption2, .medium)).foregroundStyle(Paint.dim)
+            }
+        }
+        .lineLimit(1).minimumScaleFactor(0.8)
+    }
+
+    private var clock: String {
+        if case .dailyTotal = entry.details { return "All day" }
+        return entry.meal?.timing == .unknown ? "—" : entry.time.clock
+    }
+
+    /// Says when the time is not the time the meal was eaten.
+    private var note: String? {
+        switch entry.meal?.timing {
+        case .recorded: "Saved"
+        case .unknown: "Unknown"
+        default: nil
+        }
+    }
+
+    private var source: String {
+        if let sourceID = entry.meal?.nutritionID, let linked = model.diary.entry(sourceID) {
+            return linked.source.name
+        }
+        return entry.source.name
+    }
+}

@@ -23,7 +23,7 @@ struct DiaryScreen: View {
         } ?? false
         return ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: compact ? 10 : 14) {
-                TopBar(title: title, dateButton: true)
+                TopBar(showsDay: true)
                 if isFirstVisit {
                     PrivateDiaryWelcome(compact: compact)
                 } else if !waitingForDemoTrace || !samples.isEmpty {
@@ -54,23 +54,18 @@ struct DiaryScreen: View {
                     // This is a single day's log. Register every row before revealing a new record.
                     VStack(spacing: 0) {
                         ForEach(entries) { entry in
-                            EntryRow(entry: entry, showsSource: false, compact: compact)
+                            TimelineRow(entry: entry, isFirst: entry.id == entries.first?.id,
+                                        isLast: entry.id == entries.last?.id, compact: compact)
                                 .background {
                                     RoundedRectangle(cornerRadius: 16, style: .continuous)
                                         .fill(Paint.sky.opacity(lastSaved == entry.id ? 0.9 : 0))
                                         .padding(.horizontal, -9)
                                 }
                                 .accessibilityFocused($focusedEntry, equals: entry.id)
-                                .overlay(alignment: .top) {
-                                    if entry.id != entries.first?.id { Hairline().padding(.leading, 60) }
-                                }
                                 .id(entry.id)
                         }
                     }
                     .scrollTargetLayout()
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 2)
-                    .background(Paint.paper, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
                 }
             }
             .padding(.horizontal, 20)
@@ -104,12 +99,6 @@ struct DiaryScreen: View {
             withAnimation(reducedMotion ? nil : .easeOut(duration: 0.32)) { lastSaved = nil }
         }
         .accessibilityIdentifier("diaryScroll")
-    }
-
-    private var title: String {
-        if Calendar.current.isDateInToday(model.day) { return "Today" }
-        if Calendar.current.isDateInYesterday(model.day) { return "Yesterday" }
-        return model.day.shortDay
     }
 
     private func changeDay(_ delta: Int) {
@@ -158,6 +147,12 @@ struct GlucoseCard: View {
     let samples: [Reading]
     let entries: [Entry]
     let compact: Bool
+    private var padding: CGFloat { compact ? 6 : 10 }
+    private var numberSize: CGFloat { compact ? 62 : 76 }
+    /// The diary column margin (see `.padding(.horizontal, 20)` in `DiaryScreen`).
+    private let margin: CGFloat = 20
+    /// Room at the right screen edge for the circle that marks the latest reading.
+    private let dotRoom: CGFloat = 14
 
     var body: some View {
         if let latest = samples.last {
@@ -167,53 +162,47 @@ struct GlucoseCard: View {
             let number = latest.displayValue(in: model.diary.chartRange)
             Button { model.open(.chart) } label: {
                 VStack(alignment: .leading, spacing: compact ? 8 : 13) {
-                    let header = type >= .xxxLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 7))
-                                                   : AnyLayout(HStackLayout(spacing: 8))
-                    header {
-                        Label("Glucose", systemImage: "drop.fill")
-                            .font(.rounded(.subheadline, .bold)).foregroundStyle(Paint.ink, zone?.ink ?? Paint.blue)
-                        if type < .xxxLarge { Spacer(minLength: 0) }
-                        HStack(spacing: 5) {
-                            Text("\(latest.source.name) · \(latest.time.clock)")
-                            Image(systemName: "chevron.right").font(.caption2.weight(.bold))
-                        }.font(.rounded(.footnote, .medium)).foregroundStyle(Paint.dim)
-                    }
-                    if conflict {
-                        Text("Readings disagree at \(latest.time.clock)").font(.rounded(.headline, .bold))
-                    } else {
-                        let stack = type >= .xxLarge || number.count > 4
-                        let values = stack ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
-                                           : AnyLayout(HStackLayout(alignment: .center, spacing: 9))
-                        values {
+                    // The reading and its source share one row. Both align on the top edge of their capitals.
+                    let row = type >= .xxxLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 7))
+                                                : AnyLayout(HStackLayout(alignment: .capTop, spacing: 8))
+                    row {
+                        if conflict {
+                            Text("Readings disagree at \(latest.time.clock)").font(.rounded(.headline, .bold))
+                                .alignmentGuide(.capTop) { $0[.firstTextBaseline] - UIFont.preferredFont(forTextStyle: .headline).capHeight }
+                        } else {
                             HStack(alignment: .firstTextBaseline, spacing: 7) {
                                 Text(number)
-                                    .font(.system(size: compact ? 48 : 55, weight: .semibold, design: .rounded)).tracking(-2.5)
+                                    .font(.system(size: numberSize, weight: .semibold, design: .rounded)).tracking(-3)
                                     .foregroundStyle(zone?.ink ?? Paint.ink).monospacedDigit()
                                     .contentTransition(.numericText())
                                     .animation(reducedMotion ? nil : .snappy(duration: 0.24), value: latest.id)
                                 Text("mmol/L").font(.rounded(.body, .medium)).foregroundStyle(Paint.dim)
-                            }.fixedSize()
-                            if let zone {
-                                if !stack { Spacer(minLength: 0) }
-                                ZoneLabel(zone: zone)
+                            }
+                            .fixedSize()
+                            .alignmentGuide(.capTop) {
+                                $0[.firstTextBaseline] - UIFont.systemFont(ofSize: numberSize, weight: .semibold).capHeight
                             }
                         }
+                        if type < .xxxLarge { Spacer(minLength: 0) }
+                        HStack(spacing: 5) {
+                            Text("\(latest.source.name) · \(latest.time.clock)")
+                            Image(systemName: "chevron.right").font(.caption2.weight(.bold))
+                        }
+                        .font(.rounded(.footnote, .medium)).foregroundStyle(Paint.dim)
+                        .alignmentGuide(.capTop) { $0[.firstTextBaseline] - UIFont.preferredFont(forTextStyle: .footnote).capHeight }
                     }
+                    if !conflict, let zone { ZoneLabel(zone: zone) }
                     if window.samples.count > 1 {
                         GlucosePlot(window: window, entries: entries.filter { $0.meal?.timing != .recorded },
-                                    height: compact ? 100 : 139, summary: true, range: model.diary.chartRange)
+                                    height: compact ? 100 : 139, summary: true, range: model.diary.chartRange,
+                                    edgeInsets: EdgeInsets(top: 0, leading: margin, bottom: 0, trailing: margin - dotRoom))
+                            // The line starts at the left screen edge and stops just before the right one.
+                            .padding(.leading, -margin).padding(.trailing, dotRoom - margin)
                     }
                 }
                 .multilineTextAlignment(.leading)
-                .padding(compact ? 15 : 19).frame(maxWidth: .infinity, alignment: .leading)
-                .background {
-                    RoundedRectangle(cornerRadius: 28, style: .continuous).fill(Paint.paper)
-                    if let zone {
-                        RoundedRectangle(cornerRadius: 28, style: .continuous)
-                            .fill(LinearGradient(colors: [zone.wash.opacity(0.52), .clear],
-                                                 startPoint: .topLeading, endPoint: .center))
-                    }
-                }
+                // No card: the readings sit directly on the page background.
+                .padding(.vertical, padding).frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(.rect)
             }
             .buttonStyle(TouchStyle())
@@ -314,36 +303,41 @@ private struct DemoBreakfastPhoto: View {
     }
 }
 
+/// A question from BetesBot: a chat bubble that comes from the bot avatar.
 struct PromptCard: View {
     var eyebrow: String? = nil
     let title: String
     let action: () -> Void
-    @Environment(\.dynamicTypeSize) private var type
+    /// Dark text, because the bubble stays white in both themes.
+    private static let ink = Color(rgb: 0x171717)
+    private static let muted = Color(rgb: 0x5C5C5C)
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 12) {
-                if !type.isAccessibilitySize {
-                    BotMark(size: 54, animated: true).padding(.leading, -3)
-                }
-                VStack(alignment: .leading, spacing: 6) {
-                    if let eyebrow {
-                        Text(eyebrow).font(.rounded(.footnote, .bold)).foregroundStyle(Paint.tint)
+            HStack(alignment: .bottom, spacing: 8) {
+                BotMark(size: 40, animated: true)
+                HStack(spacing: 10) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        if let eyebrow {
+                            Text(eyebrow).font(.rounded(.footnote, .bold)).foregroundStyle(Self.muted)
+                        }
+                        Text(title).font(.rounded(.body, .semibold))
+                            .foregroundStyle(Self.ink).fixedSize(horizontal: false, vertical: true)
+                            .multilineTextAlignment(.leading)
                     }
-                    Text(title).font(.rounded(.body, .bold)).tracking(-0.25)
-                        .foregroundStyle(Paint.ink).fixedSize(horizontal: false, vertical: true)
-                        .multilineTextAlignment(.leading)
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold))
+                        .foregroundStyle(Self.muted).accessibilityHidden(true)
                 }
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right").font(.system(size: 13, weight: .bold))
-                    .frame(width: 18, height: 32).foregroundStyle(Paint.tint).accessibilityHidden(true)
-            }
-            .padding(.horizontal, 16).padding(.vertical, 15)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background {
-                RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .fill(LinearGradient(colors: [Paint.mist, Paint.sky, Paint.lilac.opacity(0.77)],
-                                         startPoint: .topLeading, endPoint: .bottomTrailing))
+                .padding(.horizontal, 16).padding(.vertical, 12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                // The small bottom-left corner is the tail that points to the avatar.
+                // A white bubble: a slight vertical gradient from the brightest grey at the top to a darker one at the bottom.
+                .background(LinearGradient(colors: [Color(rgb: 0xFFFFFF), Color(rgb: 0xDDDDDD)],
+                                           startPoint: .top, endPoint: .bottom),
+                            in: UnevenRoundedRectangle(topLeadingRadius: 20, bottomLeadingRadius: 5,
+                                                       bottomTrailingRadius: 20, topTrailingRadius: 20,
+                                                       style: .continuous))
             }
             .contentShape(.rect)
         }

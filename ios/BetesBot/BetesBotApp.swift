@@ -20,6 +20,8 @@ struct BetesBotApp: App {
             AppRoot()
                 .environment(model)
                 .tint(Paint.tint)
+                // The app always uses the dark palette, so the background is #222222.
+                .preferredColorScheme(.dark)
                 .privacySensitive()
         }
     }
@@ -47,24 +49,18 @@ struct AppRoot: View {
             } else {
                 ZStack(alignment: .bottom) {
                     Paint.canvas.ignoresSafeArea()
-                    VStack(spacing: 0) {
-                        Group {
-                            switch model.tab {
-                            case .diary: DiaryScreen()
-                            case .assistant: AssistantScreen()
-                            case .insights: InsightsScreen()
+                    // The native tab bar: Liquid Glass, a highlight that follows the finger, and system haptics.
+                    TabView(selection: $model.tab) {
+                        ForEach(AppTab.allCases, id: \.self) { tab in
+                            Tab(tab.rawValue, systemImage: tab.icon, value: tab) {
+                                screen(tab)
+                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                    .foregroundStyle(Paint.ink)
+                                    .background(Paint.canvas.ignoresSafeArea())
                             }
                         }
-                        .id(model.mode)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .foregroundStyle(Paint.ink)
-                        .clipped()
-                        if !model.composing {
-                            TabDock()
-                                .padding(.horizontal, 20)
-                                .padding(.top, 8).padding(.bottom, 4)
-                        }
                     }
+                    .id(model.mode)
                     if let message = model.message {
                         Text(message).font(.rounded(.subheadline)).multilineTextAlignment(.center)
                             .padding(.vertical, 12).padding(.horizontal, 18)
@@ -93,10 +89,19 @@ struct AppRoot: View {
             }
             .presentationDragIndicator(.visible)
             .presentationDetents(detents(for: page))
-            .presentationBackground(Paint.canvas)
+            .presentationBackground(Paint.sheet)
             .modifier(PrivacyCover())
             .modifier(ErrorNotice(active: true))
             .tint(Paint.tint)
+        }
+    }
+
+    @ViewBuilder private func screen(_ tab: AppTab) -> some View {
+        switch tab {
+        case .diary: DiaryScreen()
+        case .assistant: AssistantScreen()
+        case .insights: InsightsScreen()
+        case .settings: SettingsScreen()
         }
     }
 
@@ -144,7 +149,6 @@ private struct PageView: View {
     @ViewBuilder var body: some View {
         switch page {
         case .calendar: DayPicker()
-        case .settings: SettingsScreen()
         case .chart: ChartDetails()
         case .record(let id): RecordScreen(id: id)
         case .timing(let request, let proposal):

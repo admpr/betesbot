@@ -1,19 +1,20 @@
 import SwiftUI
 
 enum AppTab: String, CaseIterable {
-    case diary = "Diary", assistant = "Assistant", insights = "Insights"
+    case diary = "Diary", assistant = "Assistant", insights = "Insights", settings = "Settings"
 
     var icon: String {
         switch self {
         case .diary: "book.pages"
         case .assistant: "bubble.left.and.bubble.right"
         case .insights: "chart.xyaxis.line"
+        case .settings: "gearshape"
         }
     }
 }
 
 enum Page: Hashable, Identifiable {
-    case calendar, settings, chart, add, notes, investigation, reviews, demo, demoReply
+    case calendar, chart, add, notes, investigation, reviews, demo, demoReply
     case watch, range, meal(String?)
     case edit(LogKind, String?), photo, sources, match(String, String)
     case reminders, breakfastReminder, markBreakfast(String, Double), recipes, useRecipe(String)

@@ -1,25 +1,27 @@
 import SwiftUI
 
 enum Paint {
-    static let canvas = Color(light: 0xF5F7FB, dark: 0x0F121B)
-    static let paper = Color(light: 0xFFFFFF, dark: 0x1B202D)
-    static let inset = Color(light: 0xEDF1F7, dark: 0x272F3F)
-    static let ink = Color(light: 0x11182B, dark: 0xF4F7FF)
-    static let dim = Color(light: 0x526078, dark: 0xBBC5D8)
-    static let faint = Color(light: 0x606E86, dark: 0xA6B0C7)
-    static let line = Color(light: 0xE2E7F1, dark: 0x31394D)
-    static let tint = Color(light: 0x3455DB, dark: 0x99B2FF)
-    static let action = Color(rgb: 0x365BF0)
-    static let blue = Color(light: 0x365FF7, dark: 0x89AAFF)
-    static let sky = Color(light: 0xE6EDFF, dark: 0x222F57)
-    static let mist = Color(light: 0xE5F4FF, dark: 0x1D374D)
+    static let canvas = Color(light: 0xF5F5F5, dark: 0x111111)
+    static let paper = Color(light: 0xFFFFFF, dark: 0x242424)
+    /// Modal sheets: a step lighter than `canvas`.
+    static let sheet = Color(light: 0xFAFAFA, dark: 0x1A1A1A)
+    static let inset = Color(light: 0xEFEFEF, dark: 0x262626)
+    static let ink = Color(light: 0x171717, dark: 0xF5F5F5)
+    static let dim = Color(light: 0x5C5C5C, dark: 0xC2C2C2)
+    static let faint = Color(light: 0x6B6B6B, dark: 0xA8A8A8)
+    static let line = Color(light: 0xE5E5E5, dark: 0x2E2E2E)
+    static let tint = Color(light: 0x262626, dark: 0xE0E0E0)
+    static let action = Color(light: 0x2B2B2B, dark: 0x474747)
+    static let blue = Color(light: 0x333333, dark: 0xE0E0E0)
+    static let sky = Color(light: 0xE8E8E8, dark: 0x2E2E2E)
+    static let mist = Color(light: 0xEEEEEE, dark: 0x262626)
     static let green = Color(light: 0x007563, dark: 0x63DFC3)
     static let mint = Color(light: 0xD6F5E9, dark: 0x123C38)
     static let orange = Color(light: 0xA14B08, dark: 0xFFC284)
     static let apricot = Color(light: 0xFFEACD, dark: 0x482F22)
     static let violet = Color(light: 0x7343CD, dark: 0xC4A5FF)
     static let lilac = Color(light: 0xEDE6FF, dark: 0x382852)
-    static let shadow = Color(light: 0x0F2654, dark: 0x000000)
+    static let shadow = Color(light: 0x000000, dark: 0x000000)
 }
 
 extension Color {
@@ -51,13 +53,13 @@ extension View {
     }
 
     func pageBackground() -> some View {
-        self.background(Paint.canvas.ignoresSafeArea())
+        self.background(Paint.sheet.ignoresSafeArea())
             .foregroundStyle(Paint.ink)
     }
 
     func sheetTitle(_ title: String) -> some View {
         self.navigationTitle(title).navigationBarTitleDisplayMode(.inline)
-            .toolbarBackground(Paint.canvas, for: .navigationBar)
+            .toolbarBackground(Paint.sheet, for: .navigationBar)
     }
 }
 
