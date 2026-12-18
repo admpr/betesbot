@@ -38,7 +38,54 @@ struct EntryEditor: View {
         }
     }
 
-    private var editor: some View {
+    @ViewBuilder private var editor: some View {
+        if confirmingInjection, let amount = quantity.diaryNumber, amount > 0 {
+            injectionReview(Injection(name: title.trimmed, units: amount))
+        } else {
+            fields
+        }
+    }
+
+    private func injectionReview(_ injection: Injection) -> some View {
+        SheetBody {
+            VStack(alignment: .leading, spacing: 10) {
+                TileIcon(symbol: "syringe.fill", color: Paint.violet, background: Paint.lilac, size: 54)
+                Text("Check your entry").font(.rounded(.title, .bold))
+                Text("Confirm only if these details match an injection you already took.")
+                    .foregroundStyle(Paint.dim)
+            }
+            InputCard {
+                Text(injection.name).font(.rounded(.title2, .bold))
+                Hairline()
+                LabeledContent("Amount taken", value: Details.injection(injection).amount)
+                Hairline()
+                LabeledContent("Taken at", value: "\(date.shortDay) · \(date.clock)")
+                if !note.trimmed.isEmpty { Hairline(); Text(note.trimmed) }
+            }
+            let similar = model.diary.entries(on: date).filter {
+                guard $0.id != id, case .injection = $0.details else { return false }
+                return abs($0.time.timeIntervalSince(date)) <= 90 * 60
+            }
+            if !similar.isEmpty {
+                InputCard("Already in your diary") {
+                    ForEach(similar) { item in
+                        LabeledContent("\(item.time.clock) · \(item.details.title)", value: item.details.amount)
+                    }
+                    Footnote("Check whether you’ve already logged this injection.", icon: "doc.on.doc")
+                }
+            }
+            Footnote("This only saves a diary entry. BetesBot doesn’t calculate doses.", icon: "lock")
+            Button("Confirm and save") {
+                save(.injection(injection))
+            }
+            .buttonStyle(ActionStyle()).accessibilityIdentifier("confirmInjection")
+            Button("Edit details") { confirmingInjection = false }
+                .buttonStyle(ActionStyle(secondary: true)).accessibilityIdentifier("editInjection")
+        }
+        .sheetTitle("Review injection")
+    }
+
+    private var fields: some View {
         SheetBody {
             switch kind {
             case .workout:
@@ -103,16 +150,6 @@ struct EntryEditor: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             EditorFooter(title: kind == .injection ? "Review injection" : id == nil ? "Save entry" : "Save correction",
                          error: validation) { submit() }
-        }
-        .confirmationDialog("Confirm injection already taken", isPresented: $confirmingInjection, titleVisibility: .visible) {
-            Button("Confirm and save") {
-                if let units = quantity.diaryNumber, units > 0 {
-                    save(.injection(Injection(name: title.trimmed, units: units)))
-                }
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("\(title.trimmed) · \(quantity.trimmed) units\n\(date.longDay) at \(date.clock)\nThis only adds a diary record.")
         }
         .sheetTitle(id == nil ? "Log \(kind.rawValue.lowercased())" : "Edit entry")
     }

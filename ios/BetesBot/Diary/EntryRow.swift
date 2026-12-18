@@ -34,7 +34,7 @@ extension Details {
         case .meal(let meal): meal.carbs.map { "\($0.compact) g carbs" } ?? "Carbs unconfirmed"
         case .dailyTotal(let grams): "\(grams.compact) g carbs"
         case .workout(let workout): "\(workout.minutes) min"
-        case .injection(let injection): "\(injection.units.compact) units"
+        case .injection(let injection): "\(injection.units.compact) \(injection.units == 1 ? "unit" : "units")"
         case .glucose(let value): "\(value.oneDecimal) mmol/L"
         }
     }

@@ -37,6 +37,87 @@ final class DiaryFlowTests: XCTestCase {
         add(screenshot)
     }
 
+    private func fill(_ id: String, _ value: String, file: StaticString = #filePath, line: UInt = #line) {
+        let field = app.descendants(matching: .any).matching(identifier: id).firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 4), "Missing field \(id)", file: file, line: line)
+        field.tap()
+        field.typeText(value)
+    }
+
+    func testReturningFromMatchDoesNotCreateAnotherMeal() {
+        start(["-staged"])
+        tap("addEntry")
+        tap("addMeal")
+        tap("recipe.oats")
+        tap("saveEntry")
+        check("Is this the same meal?")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.buttons["saveEntry"].waitForExistence(timeout: 4))
+        XCTAssertEqual(app.buttons["saveEntry"].label, "Save correction")
+        tap("saveEntry")
+        tap("confirmMatch")
+        XCTAssertTrue(app.buttons["addEntry"].waitForExistence(timeout: 4))
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'entry.'")).count, 1)
+    }
+
+    func testUncertainLogCheckAddsNothing() {
+        start()
+        tap("settings")
+        tap("reminders")
+        tap("previewCheck")
+        capture("LogCheck")
+        tap("notSure")
+        check("Left unknown")
+        check("None recorded")
+        XCTAssertFalse(app.buttons["checkInjection"].exists)
+        tap("Done")
+        XCTAssertTrue(app.buttons["addEntry"].waitForExistence(timeout: 4))
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'entry.'")).count, 2)
+    }
+
+    func testInjectionRequiresExplicitConfirmation() {
+        start()
+        tap("settings")
+        tap("reminders")
+        tap("previewCheck")
+        tap("checkInjection")
+        fill("insulinName", "Fictional")
+        fill("insulinUnits", "1")
+        tap("saveEntry")
+        capture("InjectionReview")
+        tap("editInjection")
+        XCTAssertTrue(app.buttons["saveEntry"].exists)
+        tap("saveEntry")
+        tap("confirmInjection")
+        XCTAssertTrue(app.buttons["addEntry"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Fictional'")).firstMatch.exists)
+    }
+
+    func testAssistantClosesOldFollowUpAfterUnknown() {
+        start()
+        tap("tab.Assistant")
+        fill("assistantQuery", "What happened after breakfast today?")
+        tap("sendQuestion")
+        tap("answerAction")
+        tap("unknownTime")
+        tap("confirmTime")
+        check("morning excluded")
+        tap("Close")
+        check("Check-in closed")
+        XCTAssertFalse(app.buttons["answerAction"].exists)
+    }
+
+    func testTypedTimingReplyIsReviewedBeforeSaving() {
+        start()
+        tap("breakfastCheck")
+        fill("timeReply", "I ate 15 minutes before training")
+        tap("parseTime")
+        XCTAssertTrue(app.buttons["confirmTime"].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.buttons["confirmTime"].label.contains("07:45"))
+        tap("confirmTime")
+        check("The difference disappeared")
+    }
+
     func testPhotoToVisitNote() {
         start(["-staged"])
         tap("demoPrompt")
