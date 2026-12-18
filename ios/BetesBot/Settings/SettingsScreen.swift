@@ -18,7 +18,7 @@ struct SettingsScreen: View {
                 }
                 Text(model.isDemo
                      ? "Fictional records, separate from your private diary."
-                     : "Stored on this iPhone. No cloud sync.")
+                     : "Your diary stays on this iPhone.")
                     .font(.subheadline).foregroundStyle(Paint.dim)
                 Button(model.isDemo ? "Open private diary" : "Open demo diary") {
                     model.selectMode(model.isDemo ? .personal : .demo)
@@ -32,7 +32,7 @@ struct SettingsScreen: View {
                         model.open(.demo)
                     }
                 } else {
-                    RowLink(icon: "square.and.arrow.down", title: "Data sources", detail: "LibreView and Apple Health") {
+                    RowLink(icon: "square.and.arrow.down", title: "Data sources", detail: "FreeStyle Libre and Apple Health") {
                         model.open(.sources)
                     }.accessibilityIdentifier("sources")
                     Hairline()
@@ -65,13 +65,13 @@ struct SettingsScreen: View {
                     .font(.rounded(.subheadline)).frame(minHeight: 44)
                     .confirmationDialog("Erase your private diary from this iPhone?", isPresented: $deleteRequested, titleVisibility: .visible) {
                         Button("Erase private diary", role: .destructive) {
-                            if !model.isDemo && model.change(nil, { $0 = Diary() }) {
+                            if model.libre.disconnect(in: model, eraseDiary: true) {
                                 model.conversation = []
                                 model.day = .now
                                 model.show(.diary)
                             }
                         }
-                    } message: { Text("All local entries, imports and notes will be deleted permanently. The demo and original source records won’t change.") }
+                    } message: { Text("This stops sync and permanently deletes local entries, imports and notes. Your demo and original records won’t change.") }
             }
             }
             .padding(.horizontal, 20).padding(.bottom, 16)

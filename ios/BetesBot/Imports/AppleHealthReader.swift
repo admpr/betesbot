@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import HealthKit
 
@@ -7,6 +8,7 @@ struct HealthWorkout: Sendable {
     let end: Date
     let name: String
     let source: String
+    var reference: HealthReference?
 }
 
 struct HealthCarbs: Sendable {
@@ -15,6 +17,7 @@ struct HealthCarbs: Sendable {
     let grams: Double
     let source: String
     let isDailyTotal: Bool
+    var reference: HealthReference?
 }
 
 struct HealthImport: Sendable {
@@ -22,7 +25,7 @@ struct HealthImport: Sendable {
     let carbs: [HealthCarbs]
 }
 
-struct AppleHealthReader {
+struct AppleHealthReader: HealthSource {
     enum Failure: LocalizedError {
         case unavailable
         case invalidInterval
@@ -36,43 +39,73 @@ struct AppleHealthReader {
     }
 
     static var isAvailable: Bool { HKHealthStore.isHealthDataAvailable() }
+    var available: Bool { Self.isAvailable }
 
     /// Reads samples starting in [from, to), preserving their original boundaries.
     /// HealthKit deliberately makes denied read access indistinguishable from no data.
     static func read(from: Date, to: Date) async throws -> HealthImport {
         guard from < to else { throw Failure.invalidInterval }
-        guard isAvailable else { throw Failure.unavailable }
+        return try await Self().changes(since: HealthCursor(start: from), until: to, authorize: true).records
+    }
+
+    // Use one anchor per type, and keep the lower bound fixed across launches.
+    // Only the explicit preview requests access. Foreground checks never prompt.
+    func changes(since cursor: HealthCursor, until end: Date, authorize: Bool) async throws -> HealthChanges {
+        guard cursor.start < end else { throw Failure.invalidInterval }
+        guard available else { throw Failure.unavailable }
 
         let store = HKHealthStore()
         let carbs = HKQuantityType(.dietaryCarbohydrates)
-        try await store.requestAuthorization(toShare: [], read: [HKObjectType.workoutType(), carbs])
-
-        let interval = HKQuery.predicateForSamples(withStart: from, end: to, options: .strictStartDate)
-        let workoutsQuery = HKSampleQueryDescriptor(predicates: [.workout(interval)], sortDescriptors: [])
-        let carbsQuery = HKSampleQueryDescriptor(
-            predicates: [.quantitySample(type: carbs, predicate: interval)],
-            sortDescriptors: []
-        )
-
         try Task.checkCancellation()
-        let workouts = try await workoutsQuery.result(for: store)
+        if authorize {
+            try await store.requestAuthorization(toShare: [], read: [HKObjectType.workoutType(), carbs])
+        }
+        let interval = HKQuery.predicateForSamples(withStart: cursor.start, end: nil, options: .strictStartDate)
+        let workoutQuery = HKAnchoredObjectQueryDescriptor(
+            predicates: [.workout(interval)], anchor: try Self.restore(cursor.workouts))
+        let foodQuery = HKAnchoredObjectQueryDescriptor(
+            predicates: [.quantitySample(type: carbs, predicate: interval)], anchor: try Self.restore(cursor.carbs))
         try Task.checkCancellation()
-        let samples = try await carbsQuery.result(for: store)
+        let workouts = try await workoutQuery.result(for: store)
         try Task.checkCancellation()
-
-        return HealthImport(
-            workouts: workouts.map { workout in
-                HealthWorkout(
-                    id: "health-workout-\(workout.uuid.uuidString)",
-                    start: workout.startDate,
-                    end: workout.endDate,
-                    name: activityName(workout.workoutActivityType),
-                    source: workout.sourceRevision.source.name
-                )
-            }.sorted { $0.start < $1.start },
-            carbs: samples.compactMap { carbohydrateEntry($0, source: $0.sourceRevision.source.name) }
+        let samples = try await foodQuery.result(for: store)
+        try Task.checkCancellation()
+        var next = cursor
+        // A pre-logged entry must still be discoverable once its time arrives.
+        if workouts.addedSamples.allSatisfy({ $0.startDate < end }) {
+            next.workouts = try NSKeyedArchiver.archivedData(withRootObject: workouts.newAnchor, requiringSecureCoding: true)
+        }
+        if samples.addedSamples.allSatisfy({ $0.startDate < end }) {
+            next.carbs = try NSKeyedArchiver.archivedData(withRootObject: samples.newAnchor, requiringSecureCoding: true)
+        }
+        let records = HealthImport(
+            workouts: workouts.addedSamples.filter { $0.startDate < end }
+                .map(Self.workoutEntry).sorted { $0.start < $1.start },
+            carbs: samples.addedSamples.filter { $0.startDate < end }
+                .compactMap { Self.carbohydrateEntry($0, source: $0.sourceRevision.source.name) }
                 .sorted { $0.time < $1.time }
         )
+        let removed = workouts.deletedObjects.map { "health-workout-\($0.uuid.uuidString)" }
+            + samples.deletedObjects.map { "health-carbs-\($0.uuid.uuidString)" }
+        return HealthChanges(records: records, deleted: Set(removed), next: next)
+    }
+
+    private static func restore(_ data: Data?) throws -> HKQueryAnchor? {
+        guard let data else { return nil }
+        return try NSKeyedUnarchiver.unarchivedObject(ofClass: HKQueryAnchor.self, from: data)
+    }
+
+    private static func reference(_ sample: HKSample, id: String) -> HealthReference? {
+        guard let sync = sample.metadata?[HKMetadataKeySyncIdentifier] as? String, !sync.isEmpty else { return nil }
+        let key = [sample.sampleType.identifier, sample.sourceRevision.source.bundleIdentifier, sync].joined(separator: "\u{0}")
+        return HealthReference(sampleID: id, identity: Data(SHA256.hash(data: Data(key.utf8))))
+    }
+
+    static func workoutEntry(_ workout: HKWorkout) -> HealthWorkout {
+        let id = "health-workout-\(workout.uuid.uuidString)"
+        return HealthWorkout(id: id, start: workout.startDate, end: workout.endDate,
+                             name: activityName(workout.workoutActivityType), source: workout.sourceRevision.source.name,
+                             reference: reference(workout, id: id))
     }
 
     static func carbohydrateEntry(
@@ -93,12 +126,14 @@ struct AppleHealthReader {
             sample.startDate == $0.start && (0...1).contains($0.end.timeIntervalSince(sample.endDate))
         } ?? false
 
+        let id = "health-carbs-\(sample.uuid.uuidString)"
         return HealthCarbs(
-            id: "health-carbs-\(sample.uuid.uuidString)",
+            id: id,
             time: sample.startDate,
             grams: grams,
             source: source,
-            isDailyTotal: daily
+            isDailyTotal: daily,
+            reference: reference(sample, id: id)
         )
     }
 

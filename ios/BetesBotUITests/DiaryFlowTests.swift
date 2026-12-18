@@ -429,6 +429,91 @@ final class DiaryFlowTests: XCTestCase {
         capture("Sources")
     }
 
+    func testReadOnlyHealthSyncCanBeStoppedWithoutLosingEntries() {
+        start()
+        tap("tab.Settings")
+        tap("switchDiary")
+        tap("firstImport")
+        capture("HealthSources")
+        tap("healthOptions")
+        tap("readHealth")
+        XCTAssertTrue(app.buttons["connectHealth"].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.buttons["saveImport"].exists)
+        capture("HealthPreview")
+        tap("connectHealth")
+        XCTAssertTrue(app.buttons["entry.sample-lift"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["entry.sample-meal"].exists)
+        tap("tab.Settings")
+        tap("sources")
+        tap("healthOptions")
+        check("Last checked")
+        capture("HealthStatus")
+        tap("refreshHealth")
+        tap("stopHealth")
+        tap("Stop and keep entries")
+        XCTAssertTrue(app.buttons["healthOptions"].waitForExistence(timeout: 4))
+        XCTAssertFalse(app.buttons["healthOptions"].label.contains("Sync on open"))
+        app.navigationBars["Data sources"].buttons.firstMatch.tap()
+        tap("Close")
+        XCTAssertTrue(app.buttons["entry.sample-lift"].waitForExistence(timeout: 4))
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'entry.sample-'")).count, 2)
+    }
+
+    private func startFollower(_ args: [String] = []) {
+        start(args)
+        tap("tab.Settings")
+        tap("switchDiary")
+        tap("firstImport")
+        tap("openLibre")
+        let signIn = app.buttons["signInLibre"]
+        XCTAssertTrue(signIn.waitForExistence(timeout: 4))
+        XCTAssertFalse(signIn.isEnabled)
+        capture("FollowerLogin")
+        let permission = app.switches["librePermission"].firstMatch
+        XCTAssertTrue(permission.waitForExistence(timeout: 3))
+        if !permission.isHittable { app.swipeUp() }
+        permission.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        fill("libreEmail", "test@example.invalid")
+        fill("librePassword", "sample")
+        if app.keyboards.buttons["Done"].firstMatch.exists { app.keyboards.buttons["Done"].firstMatch.tap() }
+        tap("signInLibre")
+        check("Sample profile")
+        capture("FollowerConfirm")
+        tap("confirmLibre")
+        XCTAssertTrue(app.buttons["openChart"].waitForExistence(timeout: 5))
+    }
+
+    func testFollowerIsPrivateAndCanDisconnect() {
+        startFollower()
+        let card = app.buttons["openChart"]
+        XCTAssertTrue(card.label.contains("LibreLinkUp"))
+        XCTAssertTrue(card.label.contains("Rising"))
+        capture("FreshReading")
+        tap("openChart")
+        tap("chartLibre")
+        check("Connected")
+        capture("FollowerStatus")
+        tap("refreshLibre")
+        tap("disconnectLibre")
+        tap("Disconnect and keep readings")
+        tap("Close")
+        XCTAssertTrue(card.waitForExistence(timeout: 4))
+        XCTAssertTrue(card.label.contains("Saved"))
+        XCTAssertFalse(card.label.contains("Rising"))
+        tap("tab.Settings")
+        tap("switchDiary")
+        XCTAssertTrue(app.buttons["breakfastCheck"].waitForExistence(timeout: 4))
+        XCTAssertFalse(card.label.contains("LibreLinkUp"))
+    }
+
+    func testDelayedFollowerDoesNotShowTrend() {
+        startFollower(["-delayed-fixture"])
+        let card = app.buttons["openChart"]
+        XCTAssertTrue(card.label.contains("Delayed"))
+        XCTAssertFalse(card.label.contains("Rising"))
+        capture("DelayedReading")
+    }
+
     func testReclassifyOneMealWithoutChangingTheTrace() {
         start()
         capture("Diary")

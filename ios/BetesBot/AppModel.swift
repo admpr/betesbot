@@ -15,7 +15,7 @@ enum AppTab: String, CaseIterable {
 
 enum Page: Hashable, Identifiable {
     case calendar, chart, add, notes, investigation, reviews, demo, demoReply
-    case watch, range, meal(String?)
+    case watch, range, libre, healthImport, meal(String?)
     case edit(LogKind, String?), photo, sources, match(String, String)
     case reminders, breakfastReminder, markBreakfast(String, Double), recipes, useRecipe(String)
     case check(String), checkInjection(String), prepareNote
@@ -27,6 +27,8 @@ enum Page: Hashable, Identifiable {
 final class AppModel {
     private(set) var diary: Diary
     private(set) var mode: DiaryMode
+    let libre: LibreFeed
+    let health: HealthSync
     var day: Date
     var tab = AppTab.diary
     var entryToReveal: String?
@@ -42,7 +44,14 @@ final class AppModel {
     private var toastTask: Task<Void, Never>?
     private var notificationTask: Task<Void, Never>?
 
-    init(volatile: Bool = false, staged: Bool = false) {
+    init(volatile: Bool = false, staged: Bool = false, feed: LibreFeed? = nil, healthSync: HealthSync? = nil) {
+        #if DEBUG
+        libre = feed ?? (volatile ? LibreFeed.fixture() : LibreFeed())
+        health = healthSync ?? (volatile ? HealthSync(source: FixtureHealthSource()) : HealthSync())
+        #else
+        libre = feed ?? LibreFeed()
+        health = healthSync ?? HealthSync()
+        #endif
         let file = volatile ? nil : DiaryStorage()
         storage = file
         let savedMode = UserDefaults.standard.string(forKey: "diaryMode") ?? ""
@@ -137,6 +146,7 @@ final class AppModel {
         do {
             try storage?.write(copy, mode: mode)
             let old = diary.notificationDates
+            if diary.healthLink != nil && copy.healthLink == nil { health.invalidate() }
             diary = copy
             if old != copy.notificationDates, !isDemo, storage != nil {
                 let pending = copy.notificationDates
@@ -162,6 +172,8 @@ final class AppModel {
         do {
             let next = try storage?.read(mode) ?? (mode == .demo ? DemoDiary.make() : Diary())
             if storage != nil { UserDefaults.standard.set(mode.rawValue, forKey: "diaryMode") }
+            libre.invalidate()
+            health.invalidate()
             self.mode = mode
             conversation = []
             entryToReveal = nil

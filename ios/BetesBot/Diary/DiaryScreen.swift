@@ -17,7 +17,8 @@ struct DiaryScreen: View {
     private func diary(compact: Bool) -> some View {
         let entries = model.diary.entries(on: model.day)
         let samples = model.diary.readings(on: model.day)
-        let isFirstVisit = !model.isDemo && model.diary.entries.isEmpty && model.diary.sensor.isEmpty
+        let isFirstVisit = !model.isDemo && model.diary.entries.isEmpty && model.diary.sensor.isEmpty && model.diary.linkedKey == nil
+        let following = model.diary.linkedKey != nil && Calendar.current.isDateInToday(model.day)
         let waitingForDemoTrace = model.diary.demoDay.map {
             Calendar.current.isDate(model.day, inSameDayAs: $0) && !model.diary.hasDemoTrace
         } ?? false
@@ -26,8 +27,11 @@ struct DiaryScreen: View {
                 TopBar(showsDay: true)
                 if isFirstVisit {
                     PrivateDiaryWelcome(compact: compact)
+                } else if following && samples.isEmpty {
+                    LibreAttention()
                 } else if !waitingForDemoTrace || !samples.isEmpty {
                     GlucoseCard(samples: samples, entries: entries, compact: compact)
+                    if following && model.libre.issue != nil { LibreAttention() }
                 }
                 if model.diary.breakfastReminder != nil { BreakfastPrompt() }
                 if model.diary.reminderMeal != nil {
@@ -46,7 +50,7 @@ struct DiaryScreen: View {
                     }
                 }
                 DiaryPrompt()
-                if entries.isEmpty && !isFirstVisit && !waitingForDemoTrace {
+                if entries.isEmpty && !isFirstVisit && !waitingForDemoTrace && !following {
                     Label("No entries for this day", systemImage: "book.pages")
                         .font(.rounded(.subheadline, .medium)).foregroundStyle(Paint.dim)
                         .frame(maxWidth: .infinity).padding(.vertical, 16)
@@ -155,10 +159,23 @@ struct GlucoseCard: View {
     private let dotRoom: CGFloat = 14
 
     var body: some View {
+        if samples.last?.source == .libreLinkUp && model.diary.linkedKey != nil {
+            TimelineView(.periodic(from: .now, by: 10)) { tick in
+                contents(now: tick.date)
+            }
+        } else {
+            contents(now: .now)
+        }
+    }
+
+    @ViewBuilder private func contents(now: Date) -> some View {
         if let latest = samples.last {
             let window = TraceWindow(day: model.day, samples: samples, hours: 6)
             let conflict = window.conflicts.contains(latest.time)
-            let zone = conflict ? nil : model.diary.zone(for: latest)
+            let status = latest.source == .libreLinkUp
+                ? LibrePresentation(latest, feed: model.libre, now: now,
+                                    connected: model.diary.linkedKey != nil, conflict: conflict) : nil
+            let zone = conflict || status?.fresh == false ? nil : model.diary.zone(for: latest)
             let number = latest.displayValue(in: model.diary.chartRange)
             Button { model.open(.chart) } label: {
                 VStack(alignment: .leading, spacing: compact ? 8 : 13) {
@@ -176,16 +193,25 @@ struct GlucoseCard: View {
                                     .foregroundStyle(zone?.ink ?? Paint.ink).monospacedDigit()
                                     .contentTransition(.numericText())
                                     .animation(reducedMotion ? nil : .snappy(duration: 0.24), value: latest.id)
+                                if let trend = status?.trend {
+                                    Image(systemName: trend.symbol).font(.system(size: compact ? 25 : 30, weight: .semibold))
+                                        .foregroundStyle(zone?.ink ?? Paint.tint)
+                                        .accessibilityLabel(trend.description)
+                                }
                                 Text("mmol/L").font(.rounded(.body, .medium)).foregroundStyle(Paint.dim)
                             }
-                            .fixedSize()
+                            .lineLimit(1).minimumScaleFactor(0.65)
                             .alignmentGuide(.capTop) {
                                 $0[.firstTextBaseline] - UIFont.systemFont(ofSize: numberSize, weight: .semibold).capHeight
                             }
                         }
                         if type < .xxxLarge { Spacer(minLength: 0) }
                         HStack(spacing: 5) {
-                            Text("\(latest.source.name) · \(latest.time.clock)")
+                            // LibreLinkUp readings show their freshness in place of the plain source and time.
+                            if let status {
+                                Image(systemName: status.fresh ? "wave.3.right" : "drop.fill").font(.caption.weight(.semibold))
+                            }
+                            Text(status?.title ?? "\(latest.source.name) · \(latest.time.clock)")
                             Image(systemName: "chevron.right").font(.caption2.weight(.bold))
                         }
                         .font(.rounded(.footnote, .medium)).foregroundStyle(Paint.dim)
@@ -207,7 +233,7 @@ struct GlucoseCard: View {
             }
             .buttonStyle(TouchStyle())
             .accessibilityLabel(conflict ? "Readings disagree at \(latest.time.clock)" :
-                "Glucose \(number) millimoles per liter. \(zone?.title ?? "") \(latest.source.name) at \(latest.time.clock).")
+                "Glucose \(number) millimoles per liter. \(zone?.title ?? "") \(latest.source.name) at \(latest.time.clock). \(status?.title ?? "") \(status?.trend?.description ?? "")")
             .accessibilityHint("Show readings and time intervals")
             .accessibilityIdentifier("openChart")
         } else {
@@ -333,11 +359,14 @@ struct PromptCard: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 // The small bottom-left corner is the tail that points to the avatar.
                 // A white bubble: a slight vertical gradient from the brightest grey at the top to a darker one at the bottom.
-                .background(LinearGradient(colors: [Color(rgb: 0xFFFFFF), Color(rgb: 0xDDDDDD)],
-                                           startPoint: .top, endPoint: .bottom),
-                            in: UnevenRoundedRectangle(topLeadingRadius: 20, bottomLeadingRadius: 5,
-                                                       bottomTrailingRadius: 20, topTrailingRadius: 20,
-                                                       style: .continuous))
+                .background {
+                    UnevenRoundedRectangle(topLeadingRadius: 20, bottomLeadingRadius: 5,
+                                           bottomTrailingRadius: 20, topTrailingRadius: 20, style: .continuous)
+                        .fill(LinearGradient(colors: [Color(rgb: 0xFFFFFF), Color(rgb: 0xDDDDDD)],
+                                             startPoint: .top, endPoint: .bottom))
+                        // A subtle light glow around the bubble on the dark page.
+                        .shadow(color: .white.opacity(0.14), radius: 14)
+                }
             }
             .contentShape(.rect)
         }

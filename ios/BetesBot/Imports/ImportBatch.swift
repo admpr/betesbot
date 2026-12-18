@@ -18,12 +18,16 @@ struct ImportBatch: Sendable {
             let duration = sample.end.timeIntervalSince(sample.start)
             guard duration > 0 else { return nil }
             let workout = Workout(name: sample.name, minutes: max(1, Int((duration / 60).rounded())))
-            return Entry(id: sample.id, source: .health(sample.source), time: sample.start, details: .workout(workout))
+            var entry = Entry(id: sample.id, source: .health(sample.source), time: sample.start, details: .workout(workout))
+            entry.healthReference = sample.reference
+            return entry
         }
         let nutrition = data.carbs.map { sample -> Entry in
             let meal = Meal(name: "Food entry", period: .other, carbs: sample.grams, timing: .recorded)
-            return Entry(id: sample.id, source: .health(sample.source), time: sample.time,
-                         details: sample.isDailyTotal ? .dailyTotal(sample.grams) : .meal(meal))
+            var entry = Entry(id: sample.id, source: .health(sample.source), time: sample.time,
+                              details: sample.isDailyTotal ? .dailyTotal(sample.grams) : .meal(meal))
+            entry.healthReference = sample.reference
+            return entry
         }
         return Self(source: "Apple Health", entries: workouts + nutrition,
                     skipped: data.workouts.count - workouts.count)
@@ -31,9 +35,14 @@ struct ImportBatch: Sendable {
 
     func newRecords(for diary: Diary) -> Self {
         var ids = Set(diary.entries.map(\.id))
+        var healthIDs = Set(diary.entries.compactMap { $0.healthReference?.identity })
         var readingIDs = Set(diary.sensor.map(\.id))
         var batch = self
-        batch.entries = entries.filter { ids.insert($0.id).inserted }
+        batch.entries = entries.filter { entry in
+            guard ids.insert(entry.id).inserted else { return false }
+            if let ref = entry.healthReference { return healthIDs.insert(ref.identity).inserted }
+            return true
+        }
         batch.sensor = sensor.filter { readingIDs.insert($0.id).inserted }
         return batch
     }

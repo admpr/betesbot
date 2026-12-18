@@ -108,7 +108,7 @@ struct AssistantScreen: View {
                     }.surface(padding: 15)
                 } else if !model.isDemo {
                     RowLink(icon: "square.and.arrow.down", title: "Add records to get started",
-                            detail: "LibreView and Apple Health") {
+                            detail: "FreeStyle Libre and Apple Health") {
                         model.open(.sources)
                     }.surface(padding: 15)
                 }

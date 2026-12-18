@@ -68,8 +68,14 @@ struct ChartDetails: View {
                     }
                 }.frame(minHeight: 44).padding(.vertical, -12)
             }.surface()
-            if let last = model.diary.sensor.last {
-                Footnote("LibreView import through \(last.time.shortDay) at \(last.time.clock). No live readings or alarms.", icon: "clock")
+            if model.diary.linkedKey != nil {
+                RowLink(icon: "wave.3.right", title: "LibreLinkUp",
+                        detail: model.libre.issue == nil ? "Manage connection" : "Updates paused") {
+                    model.open(.libre)
+                }.surface(padding: 13).accessibilityIdentifier("chartLibre")
+                Footnote("Readings can be delayed. Check LibreLink for alarms and treatment decisions.", icon: "clock")
+            } else if let last = model.diary.sensor.last {
+                Footnote("\(last.source.name) history through \(last.time.shortDay) at \(last.time.clock). No live readings or alarms.", icon: "clock")
             }
             if !fullDay.conflicts.isEmpty {
                 InputCard("Readings that disagree") {
@@ -113,6 +119,11 @@ struct ChartDetails: View {
             .surface()
         }
         .sheetTitle("Glucose history")
+        .onChange(of: readings) {
+            if let inspected {
+                self.inspected = inspected.time < window.start ? nil : window.selection(near: inspected.time)
+            }
+        }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button("Chart colors", systemImage: "paintpalette") { model.open(.range) }

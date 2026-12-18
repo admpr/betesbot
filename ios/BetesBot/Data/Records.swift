@@ -7,7 +7,7 @@ enum DiaryMode: String, Codable, CaseIterable {
 }
 
 enum Source: Codable, Equatable {
-    case manual, recipe, photo, libreView
+    case manual, recipe, photo, libreView, libreLinkUp
     case health(String)
 
     var name: String {
@@ -16,6 +16,7 @@ enum Source: Codable, Equatable {
         case .recipe: "Saved meal"
         case .photo: "Meal photo"
         case .libreView: "LibreView"
+        case .libreLinkUp: "LibreLinkUp"
         case .health(let name): name.isEmpty ? "Apple Health" : name
         }
     }
@@ -129,6 +130,8 @@ struct Revision: Codable, Equatable {
 struct Entry: Identifiable, Codable, Equatable {
     var id = UUID().uuidString
     let source: Source
+    // Keep the diary ID stable when Health replaces a sample with a new UUID.
+    var healthReference: HealthReference?
     var value: Record
     private(set) var history = [Revision]()
 

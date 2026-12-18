@@ -14,15 +14,15 @@ struct PrivateDiaryWelcome: View {
             VStack(spacing: 10) {
                 Text("Start your diary")
                     .font(.rounded(.title, .bold)).tracking(-0.7)
-                Text("Use + to log an entry or bring in your history.")
+                Text("Connect your Libre or use + to log an entry.")
                     .font(.body).foregroundStyle(Paint.dim)
                     .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityLabel("Use the Add entry button or import your history.")
+                    .accessibilityLabel("Connect your Libre or use the Add entry button.")
             }
             Button {
                 model.open(.sources)
             } label: {
-                Label("Import records", systemImage: "square.and.arrow.down")
+                Label("Data sources", systemImage: "square.and.arrow.down")
             }
             .buttonStyle(ActionStyle(secondary: true))
             .accessibilityIdentifier("firstImport")
