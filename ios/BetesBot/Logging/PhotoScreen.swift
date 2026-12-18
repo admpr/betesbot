@@ -32,33 +32,22 @@ struct PhotoScreen: View {
                     Button("Back to diary") { model.show(.diary) }.buttonStyle(ActionStyle())
                 } else {
                     photo
-                    pairedControls {
-                        if UIImagePickerController.isSourceTypeAvailable(.camera) {
-                            Button { openCamera() } label: { Label("Camera", systemImage: "camera") }
-                                .buttonStyle(ActionStyle(secondary: true))
-                        }
-                        PhotosPicker(selection: $selectedPhoto, matching: .images) {
-                            Label("Photos", systemImage: "photo.on.rectangle")
-                        }
-                        .buttonStyle(ActionStyle(secondary: true))
-                        .accessibilityLabel("Choose photo")
-                    }
                     if let error { Footnote(error, icon: "exclamationmark.triangle") }
                     if inspecting {
                         ProgressView("Checking the image on this iPhone…").padding(.vertical, 12)
                     } else if isStaged && !isStory {
                         Text("This sample is already in your diary.").font(.rounded(.title3, .bold))
-                        Text("Start the photo demo again or choose a different staged photo above.")
-                            .foregroundStyle(Paint.dim)
+                        Text("Choose another photo or restart the demo.").foregroundStyle(Paint.dim)
                         Button("Demo controls") { model.open(.demo) }.buttonStyle(ActionStyle())
                     } else {
                         proposal
                     }
-                    Footnote("Use only a staged photo. It stays on this iPhone and isn’t saved with the draft. Nutrition comes from the recipe you confirm.", icon: "lock")
+                    Footnote("Demo photos only. BetesBot doesn’t keep a copy.", icon: "lock")
                 }
             }
         }
         .sheetTitle("Meal from a photo")
+        .sensoryFeedback(.selection, trigger: portions)
         .onChange(of: selectedPhoto) { _, selected in
             guard let selected else { return }
             Task {
@@ -88,14 +77,31 @@ struct PhotoScreen: View {
                 .scaledToFill().frame(width: proxy.size.width, height: proxy.size.height).clipped()
                 .accessibilityLabel(isStaged ? "Two glass jars of oats and berries" : "Selected meal photo")
             }
-            Text(isStaged ? "Sample photo" : "On this iPhone")
-                .font(.rounded(.caption, .bold)).foregroundStyle(.white)
-                .padding(.horizontal, 12).padding(.vertical, 7)
-                .background(.black.opacity(0.57), in: Capsule())
-                .padding(14)
+            HStack(spacing: 8) {
+                Text(isStaged ? "Sample photo" : "On this iPhone")
+                    .font(.rounded(.caption, .bold)).foregroundStyle(.white)
+                    .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                    .padding(.horizontal, 12).padding(.vertical, 8)
+                    .background(.black.opacity(0.62), in: Capsule())
+                Spacer(minLength: 0)
+                if UIImagePickerController.isSourceTypeAvailable(.camera) {
+                    Button { openCamera() } label: { Self.photoControl("camera.fill") }
+                        .buttonStyle(TouchStyle()).accessibilityLabel("Take a photo")
+                }
+                PhotosPicker(selection: $selectedPhoto, matching: .images) {
+                    Self.photoControl("photo.on.rectangle")
+                }
+                .buttonStyle(TouchStyle()).accessibilityLabel("Choose photo")
+            }.padding(13)
         }
-        .frame(height: 212)
+        .frame(height: 240)
         .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+    }
+
+    nonisolated private static func photoControl(_ symbol: String) -> some View {
+        Image(systemName: symbol).font(.system(size: 17, weight: .semibold))
+            .foregroundStyle(.white).frame(width: 44, height: 44)
+            .background(.black.opacity(0.62), in: Circle())
     }
 
     private var pairedControls: AnyLayout {
@@ -103,37 +109,40 @@ struct PhotoScreen: View {
     }
 
     @ViewBuilder private var proposal: some View {
-        VStack(alignment: .leading, spacing: 11) {
-            if isStaged {
-                Text("Two jars, one breakfast?").font(.rounded(.title2, .bold)).tracking(-0.4)
-                Text("This sample uses your saved overnight oats. How many jars did you eat?")
-                    .font(.body).foregroundStyle(Paint.dim)
-            } else {
-                Text("Which meal is this?").font(.rounded(.title2, .bold))
-                Text(labels.isEmpty ? "I couldn’t identify a saved recipe. Choose one only if it matches." :
-                     "On-device labels: \(labels.joined(separator: ", ")). Only you can confirm the recipe.")
+        VStack(alignment: .leading, spacing: 13) {
+            Text(oats ? "How many jars did you eat?" : "What did you eat?")
+                .font(.rounded(.title2, .bold)).tracking(-0.5)
+            if !isStaged {
+                Text(labels.isEmpty ? "Only pick a saved recipe if it matches." :
+                     "This iPhone recognized \(labels.joined(separator: ", ")). Check the recipe below.")
                     .foregroundStyle(Paint.dim).font(.subheadline)
             }
-            Picker("Recipe", selection: $oats) {
-                Text("Overnight oats").tag(true)
-                Text("Other food").tag(false)
+            Menu {
+                Picker("Recipe", selection: $oats) {
+                    Text("Overnight oats").tag(true)
+                    Text("Other food").tag(false)
+                }
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: oats ? "bookmark.fill" : "fork.knife").font(.footnote)
+                    Text(oats ? "Overnight oats" : "Other food").font(.rounded(.subheadline, .bold))
+                    Image(systemName: "chevron.up.chevron.down").font(.caption.weight(.bold))
+                }
+                .foregroundStyle(Paint.tint).frame(minHeight: 44).contentShape(.rect)
             }
-            .pickerStyle(.segmented)
+            .padding(.vertical, -8)
+            .accessibilityIdentifier("photoRecipe")
             .onChange(of: oats) { _, _ in portions = nil }
             if oats {
                 pairedControls {
-                    portion(1, name: "One jar", caption: isStaged ? "Save one for tomorrow" : "One portion")
-                    portion(2, name: "Both jars", caption: "Two portions")
-                }
-                if let portions, let grams = DemoDiary.oats.carbs {
-                    Text("One meal · \(portions) \(portions == 1 ? "jar" : "jars") · \((Double(portions) * grams).compact) g carbs")
-                        .font(.rounded(.subheadline, .bold)).foregroundStyle(Paint.tint).padding(.top, 4)
+                    portion(1, name: "One jar")
+                    portion(2, name: isStaged ? "Both jars" : "Two jars")
                 }
             } else {
                 TextField("Food name", text: $otherName)
                     .padding(15).background(Paint.paper, in: RoundedRectangle(cornerRadius: 15))
                     .accessibilityIdentifier("photoName")
-                Text("Carbs will stay unconfirmed. You can add them later.")
+                Text("Carbs will stay unconfirmed.")
                     .font(.footnote).foregroundStyle(Paint.dim)
             }
         }
@@ -153,20 +162,28 @@ struct PhotoScreen: View {
         }
     }
 
-    private func portion(_ value: Int, name: String, caption: String) -> some View {
+    private func portion(_ value: Int, name: String) -> some View {
         let active = portions == value
         return Button { portions = value } label: {
             VStack(alignment: .leading, spacing: 6) {
-                HStack {
-                    Text(name).font(.rounded(.headline, .bold))
+                HStack(alignment: .top) {
+                    HStack(spacing: -3) {
+                        ForEach(0..<value, id: \.self) { i in
+                            OatJar().rotationEffect(.degrees(i == 0 ? -6 : 6))
+                        }
+                    }.padding(.bottom, 4)
                     Spacer(minLength: 3)
                     Image(systemName: active ? "checkmark.circle.fill" : "circle")
                         .foregroundStyle(active ? Paint.tint : Paint.faint)
                 }
-                Text(caption).font(.footnote).foregroundStyle(Paint.dim).multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
+                Text(name).font(.rounded(.headline, .bold))
+                if let grams = DemoDiary.oats.carbs {
+                    Text("\((Double(value) * grams).compact) g carbs")
+                        .font(.rounded(.subheadline, .medium)).foregroundStyle(active ? Paint.tint : Paint.dim)
+                }
             }
-            .padding(13).frame(maxWidth: .infinity, minHeight: 95, alignment: .topLeading)
+            .multilineTextAlignment(.leading).padding(15)
+            .frame(maxWidth: .infinity, alignment: .topLeading)
             .background(active ? Paint.sky : Paint.paper, in: RoundedRectangle(cornerRadius: 18))
             .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(active ? Paint.blue : .clear, lineWidth: 1.5))
         }

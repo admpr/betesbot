@@ -212,6 +212,34 @@ final class DiaryFlowTests: XCTestCase {
         XCTAssertTrue((questions.value as? String)?.contains("Ask about breakfast") == true)
     }
 
+    func testTwoJarsAreOneMealAndDifferentFromTheSavedPortion() {
+        start(["-staged"])
+        tap("demoPrompt")
+        tap("photoPortion.2")
+        XCTAssertTrue(app.buttons["photoPortion.2"].label.contains("96 g carbs"))
+        tap("confirmPhoto")
+        let meal = app.buttons["entry.seventh-breakfast"]
+        XCTAssertTrue(meal.waitForExistence(timeout: 4))
+        XCTAssertTrue(meal.label.contains("96 g carbs"))
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "identifier == 'entry.seventh-breakfast'")).count, 1)
+        XCTAssertFalse(app.buttons["confirmMatch"].exists)
+    }
+
+    func testUnrecognizedMealRemainsUnconfirmedWithoutImportMatch() {
+        start(["-staged"])
+        tap("demoPrompt")
+        tap("photoRecipe")
+        tap("Other food")
+        fill("photoName", "Homemade bowl")
+        tap("confirmPhoto")
+        check("Is this the same meal?")
+        tap("keepSeparate")
+        let meal = app.buttons["entry.seventh-breakfast"]
+        XCTAssertTrue(meal.waitForExistence(timeout: 4))
+        XCTAssertTrue(meal.label.contains("Carbs unconfirmed"))
+        XCTAssertFalse(app.buttons["breakfastCheck"].exists)
+    }
+
     func testPhotoToVisitNote() {
         start(["-staged"])
         tap("demoPrompt")
