@@ -142,7 +142,7 @@ struct GlucosePlot: View {
                             dot(in: &context, at: first, radius: 2.8)
                             continue
                         }
-                        let line = curve(points)
+                        let line = Path.glucoseCurve(points)
                         var area = line
                         area.addLine(to: CGPoint(x: last.x, y: height))
                         area.addLine(to: CGPoint(x: first.x, y: height))
@@ -214,27 +214,6 @@ struct GlucosePlot: View {
         .modifier(AdjustableTrace(window: window, selected: selected, inspect: onInspect))
     }
 
-    /// Interpolating cubic with a slope cap. A peak stays at the recorded value.
-    private func curve(_ points: [CGPoint]) -> Path {
-        var path = Path()
-        guard let first = points.first else { return path }
-        path.move(to: first)
-        func slope(_ i: Int) -> CGFloat {
-            guard i > 0, i < points.count - 1 else { return 0 }
-            let p = points[i - 1], q = points[i], r = points[i + 1]
-            let a = (q.y - p.y) / max(0.01, q.x - p.x)
-            let b = (r.y - q.y) / max(0.01, r.x - q.x)
-            return a * b <= 0 ? 0 : (2 * a * b) / (a + b)
-        }
-        for i in 1..<points.count {
-            let a = points[i - 1], b = points[i]
-            let distance = (b.x - a.x) / 3
-            path.addCurve(to: b, control1: CGPoint(x: a.x + distance, y: a.y + distance * slope(i - 1)),
-                          control2: CGPoint(x: b.x - distance, y: b.y - distance * slope(i)))
-        }
-        return path
-    }
-
     private func cursor(in context: inout GraphicsContext, point: CGPoint) {
         var rule = Path()
         rule.move(to: CGPoint(x: point.x, y: 0))
@@ -268,5 +247,28 @@ private struct AdjustableTrace: ViewModifier {
                 if let point { inspect(window.selection(near: point.time)) }
             }
         } else { content }
+    }
+}
+
+extension Path {
+    /// Interpolating cubic with a slope cap. A peak stays at the recorded value.
+    static func glucoseCurve(_ points: [CGPoint]) -> Path {
+        var path = Path()
+        guard let first = points.first else { return path }
+        path.move(to: first)
+        func slope(_ i: Int) -> CGFloat {
+            guard i > 0, i < points.count - 1 else { return 0 }
+            let p = points[i - 1], q = points[i], r = points[i + 1]
+            let a = (q.y - p.y) / max(0.01, q.x - p.x)
+            let b = (r.y - q.y) / max(0.01, r.x - q.x)
+            return a * b <= 0 ? 0 : (2 * a * b) / (a + b)
+        }
+        for i in 1..<points.count {
+            let a = points[i - 1], b = points[i]
+            let distance = (b.x - a.x) / 3
+            path.addCurve(to: b, control1: CGPoint(x: a.x + distance, y: a.y + distance * slope(i - 1)),
+                          control2: CGPoint(x: b.x - distance, y: b.y - distance * slope(i)))
+        }
+        return path
     }
 }
