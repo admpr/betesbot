@@ -26,9 +26,14 @@ struct Diary: Codable, Equatable {
     /// A nutrition source stays intact. A match hides it only while another entry refers to it.
     var visibleEntries: [Entry] {
         let linked = Set(entries.compactMap { $0.meal?.nutritionID })
+        guard !linked.isEmpty else { return entries }
+        var nutrition: [String: Double] = [:]
+        for item in entries where linked.contains(item.id) {
+            nutrition[item.id] = item.meal?.carbs
+        }
         return entries.filter { !linked.contains($0.id) }.map { entry in
             guard var meal = entry.meal, let id = meal.nutritionID,
-                  let carbs = self.entry(id)?.meal?.carbs else { return entry }
+                  let carbs = nutrition[id] else { return entry }
             var shown = entry
             meal.carbs = carbs
             shown.value.details = .meal(meal)
@@ -36,14 +41,8 @@ struct Diary: Codable, Equatable {
         }
     }
 
-    var readings: [Reading] {
-        let manual = entries.compactMap { entry -> Reading? in
-            guard case .glucose(let value) = entry.details else { return nil }
-            return Reading(id: entry.id, time: entry.time, mmol: value, source: entry.source)
-        }
-        guard !manual.isEmpty else { return sensor }
-        return (sensor + manual).sorted(by: Reading.ordered)
-    }
+    var glucose: GlucoseHistory { GlucoseHistory(diary: self) }
+    var readings: [Reading] { glucose.all }
 
     func entry(_ id: String) -> Entry? { entries.first { $0.id == id } }
 
@@ -52,8 +51,7 @@ struct Diary: Codable, Equatable {
     }
 
     func readings(on day: Date, calendar: Calendar = .current) -> [Reading] {
-        guard let interval = calendar.dateInterval(of: .day, for: day) else { return [] }
-        return readings.filter { $0.time >= interval.start && $0.time < interval.end }
+        glucose.on(day, calendar: calendar)
     }
 
     mutating func correct(_ id: String, to replacement: Record) {

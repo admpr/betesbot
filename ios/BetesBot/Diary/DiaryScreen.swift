@@ -201,7 +201,7 @@ struct GlucoseCard: View {
     }
 
     private var emptyMessage: String {
-        guard let last = model.diary.readings.last else {
+        guard let last = model.diary.glucose.latest else {
             return "Your history will appear here after you add a reading or import a LibreView file."
         }
         return "There’s no history for this day. The last reading was on \(last.time.shortDay) at \(last.time.clock)."
