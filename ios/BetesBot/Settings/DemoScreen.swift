@@ -27,17 +27,6 @@ enum DemoStep {
         }
     }
 
-    var prompt: String {
-        switch self {
-        case .photo: "How much of this breakfast did you eat?"
-        case .link: "Check for a matching food entry."
-        case .workout: "Add the morning workout."
-        case .readings: "The workout is here. Add the glucose history."
-        case .answer: "Did you eat before or after the gym?"
-        case .review: "See how the breakfast changed the comparison."
-        }
-    }
-
     var actionTitle: String {
         switch self {
         case .photo: "Review breakfast photo"
@@ -46,6 +35,27 @@ enum DemoStep {
         case .readings: "Import glucose history"
         case .answer: "Answer check-in"
         case .review: "See the evidence"
+        }
+    }
+
+    @MainActor func advance(in model: AppModel) {
+        guard model.isDemo, self == DemoStep(model.diary) else { return }
+        switch self {
+        case .photo: model.open(.photo)
+        case .link:
+            if let meal = model.diary.entry(DemoDiary.photoID),
+               let other = model.diary.possibleMatch(for: meal) {
+                model.open(.match(meal.id, other.id))
+            }
+        case .workout:
+            model.change("A morning workout was added.") { DemoDiary.addWorkout(to: &$0) }
+        case .readings:
+            if model.change("Glucose history arrived for the workout day.", { DemoDiary.addTrace(to: &$0) }) {
+                model.day = model.diary.demoDay ?? .now
+                model.show(.diary)
+            }
+        case .answer: model.openTiming(DemoDiary.photoID)
+        case .review: model.open(.investigation)
         }
     }
 }
@@ -76,7 +86,7 @@ struct DemoScreen: View {
                         ProgressView(value: step.progress).tint(Paint.action)
                             .accessibilityLabel("Breakfast demo")
                     }
-                    Button(step.actionTitle) { advance() }.buttonStyle(ActionStyle())
+                    Button(step.actionTitle) { step.advance(in: model) }.buttonStyle(ActionStyle())
                         .accessibilityIdentifier("advanceDemo")
                 }.surface(padding: 15)
                 VStack(spacing: 0) {
@@ -124,24 +134,6 @@ struct DemoScreen: View {
             Button("Cancel", role: .cancel) {}
         } message: { _ in
             Text("Changes in the demo will be replaced. Your private diary won’t change.")
-        }
-    }
-
-    private func advance() {
-        guard model.isDemo else { return }
-        switch step {
-        case .photo: model.open(.photo)
-        case .link: model.open(.match(DemoDiary.photoID, DemoDiary.nutritionID))
-        case .workout:
-            model.change("A morning workout was added.") { DemoDiary.addWorkout(to: &$0) }
-        case .readings:
-            if model.change("Glucose history arrived for the workout day.", { DemoDiary.addTrace(to: &$0) }) {
-                model.day = model.diary.demoDay ?? .now
-                model.show(.diary)
-                model.toast("Glucose history added")
-            }
-        case .answer: model.openTiming(DemoDiary.photoID)
-        case .review: model.open(.investigation)
         }
     }
 }

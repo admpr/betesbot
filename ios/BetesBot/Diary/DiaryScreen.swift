@@ -17,10 +17,18 @@ struct DiaryScreen: View {
     private func diary(compact: Bool) -> some View {
         let entries = model.diary.entries(on: model.day)
         let samples = model.diary.readings(on: model.day)
+        let isFirstVisit = !model.isDemo && model.diary.entries.isEmpty && model.diary.sensor.isEmpty
+        let waitingForDemoTrace = model.diary.demoDay.map {
+            Calendar.current.isDate(model.day, inSameDayAs: $0) && !model.diary.hasDemoTrace
+        } ?? false
         return ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: compact ? 10 : 14) {
                 TopBar(title: title, dateButton: true)
-                GlucoseCard(samples: samples, entries: entries, compact: compact)
+                if isFirstVisit {
+                    PrivateDiaryWelcome(compact: compact)
+                } else if !waitingForDemoTrace || !samples.isEmpty {
+                    GlucoseCard(samples: samples, entries: entries, compact: compact)
+                }
                 if model.diary.breakfastReminder != nil { BreakfastPrompt() }
                 if model.diary.reminderMeal != nil {
                     TimelineView(.periodic(from: .now, by: 30)) { context in
@@ -38,11 +46,11 @@ struct DiaryScreen: View {
                     }
                 }
                 DiaryPrompt()
-                if entries.isEmpty {
+                if entries.isEmpty && !isFirstVisit && !waitingForDemoTrace {
                     Label("No entries for this day", systemImage: "book.pages")
                         .font(.rounded(.subheadline, .medium)).foregroundStyle(Paint.dim)
                         .frame(maxWidth: .infinity).padding(.vertical, 16)
-                } else {
+                } else if !entries.isEmpty {
                     // This is a single day's log. Register every row before revealing a new record.
                     VStack(spacing: 0) {
                         ForEach(entries) { entry in
@@ -217,20 +225,20 @@ struct GlucoseCard: View {
             VStack(alignment: .leading, spacing: 11) {
                 Label("Glucose", systemImage: "drop.fill").font(.rounded(.headline))
                     .foregroundStyle(Paint.ink, Paint.blue)
-                Text(emptyMessage).font(.subheadline).foregroundStyle(Paint.dim)
-                if !model.isDemo {
-                    Button("Connect data sources") { model.open(.sources) }.buttonStyle(ActionStyle(secondary: true))
+                if let latest = model.diary.glucose.latest {
+                    Text("No readings for this day.").font(.subheadline).foregroundStyle(Paint.dim)
+                    Button("Latest reading · \(latest.time.shortDay)") {
+                        model.day = latest.time
+                    }
+                    .buttonStyle(ActionStyle(secondary: true))
+                    .accessibilityIdentifier("latestReading")
+                } else if !model.isDemo {
+                    Button("Import history") { model.open(.sources) }.buttonStyle(ActionStyle(secondary: true))
                 }
             }.surface()
         }
     }
 
-    private var emptyMessage: String {
-        guard let last = model.diary.glucose.latest else {
-            return "Import your LibreView history or use + to add a reading."
-        }
-        return "No readings this day. Latest on \(last.time.shortDay) at \(last.time.clock)."
-    }
 }
 
 struct DiaryPrompt: View {
@@ -246,9 +254,11 @@ struct DiaryPrompt: View {
         } else if model.isDemo, let day = diary.demoDay, Calendar.current.isDate(day, inSameDayAs: model.day),
                   diary.entry(DemoDiary.photoID) == nil || diary.entry(DemoDiary.workoutID) == nil || !diary.hasDemoTrace {
             let step = DemoStep(diary)
-            if step != .link {
-                PromptCard(eyebrow: "Breakfast demo", title: step.prompt,
-                           action: { model.open(step == .photo ? .photo : .demo) })
+            if step == .photo {
+                DemoBreakfastPhoto { step.advance(in: model) }
+                    .accessibilityIdentifier("demoPrompt")
+            } else if step != .link {
+                PromptCard(title: step.actionTitle) { step.advance(in: model) }
                     .accessibilityIdentifier("demoPrompt")
             }
         } else if let watch = diary.watch, watch.status == .active,
@@ -271,6 +281,36 @@ struct DiaryPrompt: View {
         case .noWorkout: return "No morning workout recorded."
         default: return "This morning is outside the comparison."
         }
+    }
+}
+
+private struct DemoBreakfastPhoto: View {
+    let action: () -> Void
+    @Environment(\.dynamicTypeSize) private var type
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 0) {
+                GeometryReader { proxy in
+                    Image("Oats").resizable().scaledToFill()
+                        .frame(width: proxy.size.width, height: proxy.size.height)
+                        .clipped()
+                }
+                .frame(height: type.isAccessibilitySize ? 142 : 238)
+                HStack(spacing: 10) {
+                    Image(systemName: "camera.fill").foregroundStyle(Paint.tint)
+                    Text(DemoStep.photo.actionTitle).font(.rounded(.body, .bold))
+                        .multilineTextAlignment(.leading)
+                    Spacer(minLength: 0)
+                    Forward()
+                }.padding(18)
+            }
+            .background(Paint.paper)
+            .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+            .contentShape(.rect)
+        }
+        .buttonStyle(TouchStyle())
+        .accessibilityLabel("Review breakfast photo, two jars of oats")
     }
 }
 
