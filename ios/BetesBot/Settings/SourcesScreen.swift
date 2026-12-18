@@ -3,9 +3,10 @@ import UniformTypeIdentifiers
 
 struct SourcesScreen: View {
     @Environment(AppModel.self) private var model
+    var healthOnly = false
+    @State private var days = 30
     @State private var choosing = false
     @State private var busy = false
-    @State private var days = 30
     @State private var preview: ImportBatch?
     @State private var unclearDates: URL?
     @State private var error: String?
@@ -40,35 +41,39 @@ struct SourcesScreen: View {
                     Footnote(error, icon: "exclamationmark.triangle").surface(Paint.apricot, radius: 16, padding: 14)
                 }
                 if busy { ProgressView("Reading records…").frame(maxWidth: .infinity).padding(.vertical, 8) }
-                VStack(alignment: .leading, spacing: 14) {
-                    Label("LibreView", systemImage: "drop.fill").font(.rounded(.title3, .bold))
-                    Text("Glucose history from a file. Times use \(TimeZone.current.identifier).")
-                        .font(.subheadline).foregroundStyle(Paint.dim)
-                    if let last = model.diary.sensor.last {
-                        Text("History through \(last.time.longDay), \(last.time.clock)")
-                            .font(.rounded(.footnote)).foregroundStyle(Paint.tint)
-                    }
-                    Button("Choose CSV file") { choosing = true }.buttonStyle(ActionStyle(secondary: true))
-                        .accessibilityIdentifier("importCSV")
-                }.surface().disabled(busy)
-                VStack(alignment: .leading, spacing: 14) {
-                    Label("Apple Health", systemImage: "heart.fill").font(.rounded(.title3, .bold))
-                    Text("Workouts and carbohydrates. Daily totals stay separate from meals.")
-                        .font(.subheadline).foregroundStyle(Paint.dim)
-                    Picker("Import period", selection: $days) {
-                        ForEach([7, 30, 90], id: \.self) { Text("\($0) days").tag($0) }
-                    }.pickerStyle(.segmented)
-                    if AppleHealthReader.isAvailable {
-                        Button("Review Apple Health data") { loadHealth() }.buttonStyle(ActionStyle(secondary: true))
-                            .accessibilityIdentifier("readHealth")
-                    } else {
-                        Footnote("Apple Health isn’t available on this device.")
-                    }
-                }.surface().disabled(busy)
-                Footnote("Review each import before saving. Your originals and Libre alarms stay unchanged.", icon: "lock")
+                if healthOnly {
+                    VStack(alignment: .leading, spacing: 14) {
+                        Label("Import period", systemImage: "heart.fill").font(.rounded(.title3, .bold))
+                        Text("Workouts and carbohydrates. Daily totals stay separate from meals.")
+                            .font(.subheadline).foregroundStyle(Paint.dim)
+                        Picker("Import period", selection: $days) {
+                            ForEach([7, 30, 90], id: \.self) { Text("\($0) days").tag($0) }
+                        }.pickerStyle(.segmented)
+                        if AppleHealthReader.isAvailable {
+                            Button("Review Apple Health data") { loadHealth() }.buttonStyle(ActionStyle(secondary: true))
+                                .accessibilityIdentifier("readHealth")
+                        } else {
+                            Footnote("Apple Health isn’t available on this device.")
+                        }
+                    }.surface().disabled(busy)
+                } else {
+                    LibreSourceButton()
+                        .disabled(busy)
+                    InputCard("Import once") {
+                        RowLink(icon: "doc.text", title: "LibreView CSV", detail: fileDetail) {
+                            choosing = true
+                        }.accessibilityIdentifier("importCSV")
+                        Hairline()
+                        RowLink(icon: "heart.fill", title: "Apple Health", detail: "Workouts and carbohydrates",
+                                color: Paint.orange, fill: Paint.apricot) {
+                            model.open(.healthImport)
+                        }.accessibilityIdentifier("healthOptions")
+                    }.disabled(busy)
+                    Footnote("You’ll review each file or Health import before saving.", icon: "lock")
+                }
             }
         }
-        .sheetTitle(preview == nil ? "Data sources" : "Review import")
+        .sheetTitle(preview == nil ? (healthOnly ? "Apple Health" : "Data sources") : "Review import")
         .fileImporter(isPresented: $choosing, allowedContentTypes: [.commaSeparatedText, .tabSeparatedText, .plainText]) { result in
             do { loadFile(try result.get()) }
             catch { self.error = "The file couldn’t be opened. Please choose another export." }
@@ -117,7 +122,7 @@ struct SourcesScreen: View {
                     }
                 }.buttonStyle(ActionStyle()).accessibilityIdentifier("saveImport")
             }
-            Button("Back to sources") { preview = nil }.buttonStyle(ActionStyle(secondary: true))
+            Button(healthOnly ? "Change dates" : "Back to sources") { preview = nil }.buttonStyle(ActionStyle(secondary: true))
             Footnote("Only the records above will be stored on this iPhone. The source file isn’t saved.", icon: "lock")
         }
     }
@@ -138,6 +143,13 @@ struct SourcesScreen: View {
                 if !Task.isCancelled { self.error = "Apple Health couldn’t be read. Check access in the Health app and try again." }
             }
         }
+    }
+
+    private var fileDetail: String {
+        if let latest = model.diary.sensor.last(where: { $0.source == .libreView }) {
+            return "Through \(latest.time.longDay) · \(latest.time.clock)"
+        }
+        return "Glucose history · \(TimeZone.current.identifier)"
     }
 
     private func loadFile(_ url: URL, order: LibreTimestamp.Order? = nil) {

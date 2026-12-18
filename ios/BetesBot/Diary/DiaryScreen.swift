@@ -17,7 +17,8 @@ struct DiaryScreen: View {
     private func diary(compact: Bool) -> some View {
         let entries = model.diary.entries(on: model.day)
         let samples = model.diary.readings(on: model.day)
-        let isFirstVisit = !model.isDemo && model.diary.entries.isEmpty && model.diary.sensor.isEmpty
+        let isFirstVisit = !model.isDemo && model.diary.entries.isEmpty && model.diary.sensor.isEmpty && model.diary.linkedKey == nil
+        let following = model.diary.linkedKey != nil && Calendar.current.isDateInToday(model.day)
         let waitingForDemoTrace = model.diary.demoDay.map {
             Calendar.current.isDate(model.day, inSameDayAs: $0) && !model.diary.hasDemoTrace
         } ?? false
@@ -26,8 +27,11 @@ struct DiaryScreen: View {
                 TopBar(title: title, dateButton: true)
                 if isFirstVisit {
                     PrivateDiaryWelcome(compact: compact)
+                } else if following && samples.isEmpty {
+                    LibreAttention()
                 } else if !waitingForDemoTrace || !samples.isEmpty {
                     GlucoseCard(samples: samples, entries: entries, compact: compact)
+                    if following && model.libre.issue != nil { LibreAttention() }
                 }
                 if model.diary.breakfastReminder != nil { BreakfastPrompt() }
                 if model.diary.reminderMeal != nil {
@@ -46,7 +50,7 @@ struct DiaryScreen: View {
                     }
                 }
                 DiaryPrompt()
-                if entries.isEmpty && !isFirstVisit && !waitingForDemoTrace {
+                if entries.isEmpty && !isFirstVisit && !waitingForDemoTrace && !following {
                     Label("No entries for this day", systemImage: "book.pages")
                         .font(.rounded(.subheadline, .medium)).foregroundStyle(Paint.dim)
                         .frame(maxWidth: .infinity).padding(.vertical, 16)
@@ -160,28 +164,42 @@ struct GlucoseCard: View {
     let compact: Bool
 
     var body: some View {
+        if samples.last?.source == .libreLinkUp && model.diary.linkedKey != nil {
+            TimelineView(.periodic(from: .now, by: 10)) { tick in
+                contents(now: tick.date)
+            }
+        } else {
+            contents(now: .now)
+        }
+    }
+
+    @ViewBuilder private func contents(now: Date) -> some View {
         if let latest = samples.last {
             let window = TraceWindow(day: model.day, samples: samples, hours: 6)
             let conflict = window.conflicts.contains(latest.time)
-            let zone = conflict ? nil : model.diary.zone(for: latest)
+            let status = latest.source == .libreLinkUp
+                ? LibrePresentation(latest, feed: model.libre, now: now,
+                                    connected: model.diary.linkedKey != nil, conflict: conflict) : nil
+            let zone = conflict || status?.fresh == false ? nil : model.diary.zone(for: latest)
             let number = latest.displayValue(in: model.diary.chartRange)
             Button { model.open(.chart) } label: {
                 VStack(alignment: .leading, spacing: compact ? 8 : 13) {
                     let header = type >= .xxxLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 7))
                                                    : AnyLayout(HStackLayout(spacing: 8))
                     header {
-                        Label("Glucose", systemImage: "drop.fill")
+                        Label(status == nil ? "Glucose" : "LibreLinkUp",
+                              systemImage: status?.fresh == true ? "wave.3.right" : "drop.fill")
                             .font(.rounded(.subheadline, .bold)).foregroundStyle(Paint.ink, zone?.ink ?? Paint.blue)
                         if type < .xxxLarge { Spacer(minLength: 0) }
                         HStack(spacing: 5) {
-                            Text("\(latest.source.name) · \(latest.time.clock)")
+                            Text(status?.title ?? "\(latest.source.name) · \(latest.time.clock)")
                             Image(systemName: "chevron.right").font(.caption2.weight(.bold))
                         }.font(.rounded(.footnote, .medium)).foregroundStyle(Paint.dim)
                     }
                     if conflict {
                         Text("Readings disagree at \(latest.time.clock)").font(.rounded(.headline, .bold))
                     } else {
-                        let stack = type >= .xxLarge || number.count > 4
+                        let stack = type >= .xxLarge || number.count > 4 || (status?.trend != nil && zone != nil)
                         let values = stack ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
                                            : AnyLayout(HStackLayout(alignment: .center, spacing: 9))
                         values {
@@ -191,8 +209,13 @@ struct GlucoseCard: View {
                                     .foregroundStyle(zone?.ink ?? Paint.ink).monospacedDigit()
                                     .contentTransition(.numericText())
                                     .animation(reducedMotion ? nil : .snappy(duration: 0.24), value: latest.id)
+                                if let trend = status?.trend {
+                                    Image(systemName: trend.symbol).font(.system(size: compact ? 25 : 30, weight: .semibold))
+                                        .foregroundStyle(zone?.ink ?? Paint.tint)
+                                        .accessibilityLabel(trend.description)
+                                }
                                 Text("mmol/L").font(.rounded(.body, .medium)).foregroundStyle(Paint.dim)
-                            }.fixedSize()
+                            }.lineLimit(1).minimumScaleFactor(0.65)
                             if let zone {
                                 if !stack { Spacer(minLength: 0) }
                                 ZoneLabel(zone: zone)
@@ -218,7 +241,7 @@ struct GlucoseCard: View {
             }
             .buttonStyle(TouchStyle())
             .accessibilityLabel(conflict ? "Readings disagree at \(latest.time.clock)" :
-                "Glucose \(number) millimoles per liter. \(zone?.title ?? "") \(latest.source.name) at \(latest.time.clock).")
+                "Glucose \(number) millimoles per liter. \(zone?.title ?? "") \(latest.source.name) at \(latest.time.clock). \(status?.title ?? "") \(status?.trend?.description ?? "")")
             .accessibilityHint("Show readings and time intervals")
             .accessibilityIdentifier("openChart")
         } else {
