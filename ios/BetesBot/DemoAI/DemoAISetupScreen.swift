@@ -54,6 +54,7 @@ struct DemoAISetupScreen: View {
                         .accessibilityIdentifier("connectDemoAI")
                 }.surface()
                 if agent.client != nil {
+                    if model.livePreview { LibreBotSharing().surface(padding: 15) }
                     Button("Disconnect", role: .destructive) {
                         agent.disconnect()
                         model.back()
@@ -95,6 +96,55 @@ struct DemoAISetupScreen: View {
             } catch {
                 if !Task.isCancelled { failure = error.localizedDescription }
             }
+        }
+    }
+}
+
+struct LibreBotSharing: View {
+    @Environment(AppModel.self) private var model
+    @State private var confirming = false
+    private var agent: DemoAgent { model.demoAI }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Toggle(agent.botEnabled ? "Share Libre with Grok Bot" : "One-time Libre invite", isOn: Binding(
+                get: { agent.sharingLibre },
+                set: { enabled in
+                    if enabled { confirming = true } else { agent.stopSharing() }
+                }
+            ))
+            .font(.rounded(.body, .semibold)).tint(Paint.green)
+            .disabled(model.diary.watch?.status != .active)
+            .accessibilityIdentifier("shareLibreWithBot")
+            if model.diary.watch?.status != .active {
+                Footnote("Resume the breakfast comparison to share readings.")
+            } else if !agent.botEnabled {
+                if let invitation = agent.invitation {
+                    ShareLink(item: invitation) {
+                        Label("Share private invite", systemImage: "square.and.arrow.up")
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                    }
+                    Footnote("Your teammate can paste the invite into the connected Bot. It expires five minutes after the reading.")
+                } else if agent.sharingLibre {
+                    ProgressView("Preparing invite…")
+                } else {
+                    Footnote(agent.state == .unavailable ? "Invite expired or unavailable. Try again with a fresh reading." :
+                        "Share one reading with the connected Bot without a webhook.")
+                }
+            } else if agent.sharingLibre {
+                Footnote("Each breakfast review includes your latest reading if it’s under five minutes old.")
+                Button("Send latest reading") { agent.shareLatest(in: model) }
+                    .buttonStyle(ActionStyle(secondary: true)).disabled(agent.state == .pending)
+            }
+        }
+        .confirmationDialog("Share real glucose with your teammate’s Bot?", isPresented: $confirming,
+                            titleVisibility: .visible) {
+            Button(agent.botEnabled ? "Share during this presentation" : "Create private invite") { agent.shareLatest(in: model) }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(agent.botEnabled
+                 ? "Your latest glucose, time and trend go through \(agent.host) to Grok Bot now and on each breakfast review. The Bot owner may see or retain them. Stopping prevents future shares."
+                 : "Upload your latest glucose, time and trend to \(agent.host). Anyone with the invite and connector key can read them until expiry. The Bot owner may retain them.")
         }
     }
 }

@@ -9,7 +9,7 @@ const reviewIdSchema = { type: 'string', format: 'uuid', description: 'Exact rev
 const tools = [
   {
     name: 'get_breakfast_comparison',
-    description: 'Read one fictional review. Check status before using snapshot.pending and recent counts.',
+    description: 'Read one fictional review. Optional liveGlucose is REAL, separately shared by the presenter, measuredAt is Unix seconds. Keep private. Never use it to decide the fictional review, give medical advice or contact anyone.',
     inputSchema: {
       type: 'object',
       properties: { reviewId: reviewIdSchema },
@@ -86,7 +86,12 @@ export async function handleMCP(body, { lookup, complete }) {
           const review = lookup(args.reviewId)
           if (review) {
             const { status, snapshot } = review
-            return result(toolResult(JSON.stringify({ status, snapshot }, reviewFields)))
+            const output = JSON.parse(JSON.stringify({ status, snapshot }, reviewFields))
+            if (status === 'pending' && review.liveGlucose) {
+              const { source, mmolL, measuredAt, trend } = review.liveGlucose
+              output.liveGlucose = { source, mmolL, measuredAt, trend }
+            }
+            return result(toolResult(JSON.stringify(output)))
           }
         } else if (complete(args.reviewId, args.decision) === true) {
           return result(toolResult('{"status":"complete"}'))

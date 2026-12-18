@@ -90,3 +90,50 @@ test('webhook starts once, only MCP completes, stale callbacks and cancelled IDs
   assert.equal((await submit('ask')).isError, true)
   assert.equal((await call(path)).status, 404)
 })
+
+test('fresh glucose is only available to MCP on the opted-in, pending review', async t => {
+  let time = 1797000000000
+  const liveGlucose = { source: 'LibreLinkUp', measuredAt: time / 1000, mmolL: 6.1, trend: 'Steady' }
+  const call = await setup(t, { now: () => time, trigger: async args => {
+    assert.equal(args.liveGlucose, undefined)
+    return true
+  } })
+  const review = { mode: 'demo', reviewId: randomUUID(), snapshot, liveGlucose }
+  const invoke = async (id, decision) => {
+    const params = decision
+      ? { name: 'submit_review', arguments: { reviewId: id, decision } }
+      : { name: 'get_breakfast_comparison', arguments: { reviewId: id } }
+    const result = await (await call('/mcp', { jsonrpc: '2.0', id: 1, method: 'tools/call', params }, mcp)).json()
+    return JSON.parse(result.result.content[0].text)
+  }
+  assert.equal((await call('/v1/chat', { ...question, liveGlucose })).status, 400)
+  assert.equal((await call('/v1/chat', { ...question, snapshot: { ...snapshot, liveGlucose } })).status, 400)
+  for (const extra of [{ patientID: 'x' }, { trend: 'other' }, { measuredAt: time / 1000 - 300 }]) {
+    assert.equal((await call('/v1/reviews', { ...review, liveGlucose: { ...liveGlucose, ...extra } })).status, 400)
+  }
+  assert.equal((await call('/v1/reviews', review)).status, 200)
+  assert.deepEqual((await invoke(review.reviewId)).liveGlucose, liveGlucose)
+  assert.equal((await invoke(review.reviewId, 'ask')).status, 'complete')
+  assert.equal((await invoke(review.reviewId)).liveGlucose, undefined)
+  const next = randomUUID()
+  time += 60_000
+  assert.equal((await call('/v1/reviews', { ...review, reviewId: next })).status, 200)
+  time += 240_000
+  assert.equal((await invoke(next)).liveGlucose, undefined)
+})
+
+test('private invite permits an authenticated MCP read without webhook credentials', async t => {
+  const call = await setup(t, { env: { DEMO_TOKEN: phone, MCP_TOKEN: mcp } })
+  const reviewId = randomUUID()
+  const data = { mode: 'demo', reviewId, snapshot, manual: true }
+  assert.equal((await call('/v1/reviews', data)).status, 400)
+  const liveGlucose = { source: 'LibreLinkUp', measuredAt: Math.floor(Date.now()/1000), mmolL: 5.2 }
+  assert.equal((await call('/v1/reviews', { ...data, liveGlucose })).status, 200)
+  const read = { jsonrpc: '2.0', id: 1, method: 'tools/call',
+    params: { name: 'get_breakfast_comparison', arguments: { reviewId } } }
+  assert.equal((await call('/mcp', read)).status, 401)
+  const result = await (await call('/mcp', read, mcp)).json()
+  assert.deepEqual(JSON.parse(result.result.content[0].text).liveGlucose, liveGlucose)
+  assert.equal((await call('/v1/reviews/' + reviewId, null, phone, 'DELETE')).status, 204)
+  assert.equal((await (await call('/mcp', read, mcp)).json()).result.isError, true)
+})

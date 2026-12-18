@@ -18,6 +18,22 @@ struct DemoAIReview: Codable, Sendable {
     let provider: String
 }
 
+/// Separate from DemoAISnapshot so a chat request can never include this field.
+struct SharedLibreReading: Encodable, Sendable {
+    let source = "LibreLinkUp"
+    let mmolL: Double
+    let measuredAt: Int
+    let trend: String?
+
+    @MainActor init?(feed: LibreFeed, now: Date) {
+        guard let latest = feed.previewTrace.last, feed.isFresh(latest, at: now),
+              Calendar.current.isDate(latest.time, inSameDayAs: now) else { return nil }
+        mmolL = latest.mmol
+        measuredAt = Int(latest.time.timeIntervalSince1970)
+        trend = feed.current?.trend.flatMap(LibreTrend.init)?.description
+    }
+}
+
 enum DemoAIClientError: LocalizedError, Equatable, Sendable {
     case invalidConfiguration, rejected, providerUnavailable, unavailable, invalidResponse
 
@@ -83,6 +99,8 @@ struct DemoAIClient: Sendable {
         let mode = "demo"
         let reviewId: UUID
         let snapshot: DemoAISnapshot
+        let liveGlucose: SharedLibreReading?
+        let manual: Bool?
     }
 
     func connect() async throws -> Status {
@@ -95,8 +113,10 @@ struct DemoAIClient: Sendable {
         try await json("POST", "v1/chat", body: Chat(message: message, history: history, snapshot: snapshot))
     }
 
-    func startReview(id: UUID, snapshot: DemoAISnapshot) async throws -> DemoAIReview {
-        try await json("POST", "v1/reviews", body: Review(reviewId: id, snapshot: snapshot))
+    func startReview(id: UUID, snapshot: DemoAISnapshot, liveGlucose: SharedLibreReading? = nil,
+                     manual: Bool = false) async throws -> DemoAIReview {
+        try await json("POST", "v1/reviews", body: Review(reviewId: id, snapshot: snapshot,
+                                                          liveGlucose: liveGlucose, manual: manual ? true : nil))
     }
 
     func review(id: UUID) async throws -> DemoAIReview {

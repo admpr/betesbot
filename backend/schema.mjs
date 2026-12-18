@@ -58,10 +58,20 @@ export function parseChat(body) {
   }
   return { message: body.message.trim(), history, snapshot: snapshot(body.snapshot) }
 }
-export function parseReview(body) {
-  fields(body, ['mode', 'reviewId', 'snapshot'])
+export function parseReview(body, now = Date.now()) {
+  fields(body, ['mode', 'reviewId', 'snapshot', 'liveGlucose', 'manual'])
   requireValid(body.mode === 'demo' && isID(body.reviewId))
   const data = snapshot(body.snapshot)
   requireValid(data.status === 'active')
-  return { id: body.reviewId.toLowerCase(), snapshot: data }
+  // Keep the real measurement outside the fictional snapshot and all chat schemas.
+  const live = body.liveGlucose
+  if (live !== undefined) {
+    fields(live, ['source', 'mmolL', 'measuredAt', 'trend'])
+    requireValid(live.source === 'LibreLinkUp' && number(live.mmolL, 2.2, 27.8))
+    requireValid(Number.isSafeInteger(live.measuredAt) && live.measuredAt * 1000 <= now &&
+      now - live.measuredAt * 1000 < 300_000)
+    requireValid(live.trend == null || ['Falling quickly', 'Falling', 'Steady', 'Rising', 'Rising quickly'].includes(live.trend))
+  }
+  requireValid(body.manual === undefined || (body.manual === true && live !== undefined))
+  return { id: body.reviewId.toLowerCase(), snapshot: data, liveGlucose: live, manual: body.manual === true }
 }
