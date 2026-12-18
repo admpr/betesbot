@@ -1,0 +1,6 @@
+*
+!Dockerfile
+!server.mjs
+!schema.mjs
+!grok.mjs
+!bot.mjs
