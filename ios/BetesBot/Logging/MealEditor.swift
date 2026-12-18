@@ -257,9 +257,7 @@ struct MatchScreen: View {
                 Footnote("Use \(nutrition.details.amount) from \(nutrition.source.name) and your diary’s meal time. You can unlink later.", icon: "link")
                 Button("Link as one meal") {
                     if model.change("The two records were confirmed as one meal.", { $0.match(meal: mealID, with: nutritionID) }) {
-                        model.day = meal.time
-                        model.show(.diary)
-                        model.toast("Linked as one meal")
+                        model.reveal(meal)
                     }
                 }.buttonStyle(ActionStyle()).accessibilityIdentifier("confirmMatch")
                 Button("Keep separate") {

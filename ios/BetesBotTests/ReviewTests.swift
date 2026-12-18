@@ -3,6 +3,31 @@ import XCTest
 
 final class ReviewTests: XCTestCase {
     @MainActor
+    func testDemoActionsRequireTheCurrentStepAndNeverRunInPrivateMode() throws {
+        let model = AppModel(volatile: true, staged: true)
+        let day = try XCTUnwrap(model.diary.demoDay)
+        DemoStep.readings.advance(in: model)
+        XCTAssertFalse(model.diary.hasDemoTrace)
+        model.change(nil) { diary in
+            diary.entries.append(DemoDiary.photoEntry(day: day))
+            diary.match(meal: DemoDiary.photoID, with: DemoDiary.nutritionID)
+        }
+        DemoStep.workout.advance(in: model)
+        let first = model.diary
+        DemoStep.workout.advance(in: model)
+        XCTAssertEqual(model.diary, first)
+        DemoStep.readings.advance(in: model)
+        XCTAssertEqual(model.diary.pendingMorning?.id, DemoDiary.photoID)
+        model.selectMode(.personal)
+        for action in [DemoStep.photo, .link, .workout, .readings, .answer, .review] {
+            action.advance(in: model)
+        }
+        XCTAssertEqual(model.diary, Diary())
+        XCTAssertNil(model.modal)
+        XCTAssertTrue(model.path.isEmpty)
+    }
+
+    @MainActor
     func testDiaryChangesDriveOnlyRelevantReviews() throws {
         let model = AppModel(volatile: true, staged: true)
         let day = try XCTUnwrap(model.diary.demoDay)

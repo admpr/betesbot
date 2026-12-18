@@ -254,9 +254,11 @@ struct DiaryPrompt: View {
         } else if model.isDemo, let day = diary.demoDay, Calendar.current.isDate(day, inSameDayAs: model.day),
                   diary.entry(DemoDiary.photoID) == nil || diary.entry(DemoDiary.workoutID) == nil || !diary.hasDemoTrace {
             let step = DemoStep(diary)
-            if step != .link {
-                PromptCard(eyebrow: "Breakfast demo", title: step.prompt,
-                           action: { model.open(step == .photo ? .photo : .demo) })
+            if step == .photo {
+                DemoBreakfastPhoto { step.advance(in: model) }
+                    .accessibilityIdentifier("demoPrompt")
+            } else if step != .link {
+                PromptCard(title: step.actionTitle) { step.advance(in: model) }
                     .accessibilityIdentifier("demoPrompt")
             }
         } else if let watch = diary.watch, watch.status == .active,
@@ -279,6 +281,36 @@ struct DiaryPrompt: View {
         case .noWorkout: return "No morning workout recorded."
         default: return "This morning is outside the comparison."
         }
+    }
+}
+
+private struct DemoBreakfastPhoto: View {
+    let action: () -> Void
+    @Environment(\.dynamicTypeSize) private var type
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 0) {
+                GeometryReader { proxy in
+                    Image("Oats").resizable().scaledToFill()
+                        .frame(width: proxy.size.width, height: proxy.size.height)
+                        .clipped()
+                }
+                .frame(height: type.isAccessibilitySize ? 142 : 238)
+                HStack(spacing: 10) {
+                    Image(systemName: "camera.fill").foregroundStyle(Paint.tint)
+                    Text(DemoStep.photo.actionTitle).font(.rounded(.body, .bold))
+                        .multilineTextAlignment(.leading)
+                    Spacer(minLength: 0)
+                    Forward()
+                }.padding(18)
+            }
+            .background(Paint.paper)
+            .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+            .contentShape(.rect)
+        }
+        .buttonStyle(TouchStyle())
+        .accessibilityLabel("Review breakfast photo, two jars of oats")
     }
 }
 
