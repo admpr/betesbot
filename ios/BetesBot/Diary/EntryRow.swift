@@ -61,7 +61,7 @@ struct EntryRow: View {
                         Spacer(minLength: 0)
                         if !type.isAccessibilitySize { entryTime }
                     }
-                    Text(entry.details.amount + " · " + source)
+                    Text(entry.details.amount)
                         .font(.subheadline)
                         .foregroundStyle(Paint.dim)
                         .fixedSize(horizontal: false, vertical: true)
@@ -72,6 +72,7 @@ struct EntryRow: View {
             .contentShape(.rect)
         }
         .buttonStyle(TouchStyle())
+        .accessibilityValue(source)
         .accessibilityIdentifier("entry.\(entry.id)")
     }
 

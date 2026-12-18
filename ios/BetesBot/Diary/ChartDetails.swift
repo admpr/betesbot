@@ -21,12 +21,21 @@ struct ChartDetails: View {
                                                              : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
                         header {
                             Text(sample.mmol.oneDecimal).font(.rounded(.largeTitle, .bold)).monospacedDigit()
+                                .foregroundStyle(model.diary.zone(for: sample)?.ink ?? Paint.ink)
                             Text("mmol/L").font(.rounded(.subheadline)).foregroundStyle(Paint.dim)
                             if !type.isAccessibilitySize { Spacer() }
                             Text(sample.time.clock).font(.rounded(.headline)).monospacedDigit()
                         }
-                        Text("\(sample.source.name) · \(sample.time.longDay)").font(.subheadline)
-                            .foregroundStyle(Paint.dim).padding(.top, -10)
+                        let context = type >= .xLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+                                                     : AnyLayout(HStackLayout(spacing: 8))
+                        context {
+                            Text("\(sample.source.name) · \(sample.time.longDay)").font(.footnote)
+                                .foregroundStyle(Paint.dim)
+                            if let zone = model.diary.zone(for: sample) {
+                                if type < .xLarge { Spacer(minLength: 0) }
+                                ZoneLabel(zone: zone)
+                            }
+                        }.padding(.top, -9)
                     case .missing(let time):
                         unavailable("No reading here", at: time)
                     case .conflict(let time):
@@ -38,10 +47,11 @@ struct ChartDetails: View {
                 }
                 .pickerStyle(.segmented)
                 .onChange(of: hours) { _, _ in inspected = nil }
-                GlucosePlot(window: window, entries: entries, height: 194, selected: inspected) { inspected = $0 }
+                GlucosePlot(window: window, entries: entries, height: 194, range: model.diary.chartRange,
+                            selected: inspected) { inspected = $0 }
                     .accessibilityIdentifier("interactivePlot")
                 if inspected == nil {
-                    Text("Tap or drag across the chart to inspect a reading.").font(.footnote).foregroundStyle(Paint.dim)
+                    Text("Tap or drag to inspect a reading.").font(.footnote).foregroundStyle(Paint.dim)
                 } else {
                     Button("Back to latest reading") { inspected = nil }
                         .font(.rounded(.subheadline)).frame(minHeight: 44)
@@ -49,7 +59,7 @@ struct ChartDetails: View {
                 }
             }.surface()
             if let last = model.diary.sensor.last {
-                Footnote("LibreView history ends on \(last.time.shortDay) at \(last.time.clock). This is an imported file, with no live readings or alarms.", icon: "clock")
+                Footnote("LibreView import through \(last.time.shortDay) at \(last.time.clock). No live readings or alarms.", icon: "clock")
             }
             if !fullDay.conflicts.isEmpty {
                 InputCard("Readings that disagree") {
@@ -93,6 +103,12 @@ struct ChartDetails: View {
             .surface()
         }
         .sheetTitle("Glucose history")
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Chart colors", systemImage: "paintpalette") { model.open(.range) }
+                    .labelStyle(.iconOnly).accessibilityIdentifier("chartColors")
+            }
+        }
     }
 
     private func unavailable(_ title: String, at time: Date) -> some View {

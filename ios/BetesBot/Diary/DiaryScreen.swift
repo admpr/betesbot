@@ -11,7 +11,6 @@ struct DiaryScreen: View {
         return ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 14) {
                 TopBar(title: title, dateButton: true)
-                DayStrip().padding(.horizontal, -5)
                 GlucoseCard(samples: samples, entries: entries)
                 if model.diary.breakfastReminder != nil { BreakfastPrompt() }
                 if model.diary.reminderMeal != nil {
@@ -35,8 +34,6 @@ struct DiaryScreen: View {
                         .font(.rounded(.subheadline, .medium)).foregroundStyle(Paint.dim)
                         .frame(maxWidth: .infinity).padding(.vertical, 16)
                 } else {
-                    SectionHeading("Timeline") { EmptyView() }
-                        .padding(.top, 1).padding(.bottom, -6)
                     // This is a single day's log. Register every row before revealing a new record.
                     VStack(spacing: 0) {
                         ForEach(entries) { entry in
@@ -57,6 +54,16 @@ struct DiaryScreen: View {
             .padding(.bottom, 16)
         }
         .scrollPosition($position)
+        .highPriorityGesture(DragGesture(minimumDistance: 28).onEnded { gesture in
+            let drag = gesture.translation
+            guard abs(drag.width) > max(60, 2 * abs(drag.height)) else { return }
+            changeDay(drag.width > 0 ? -1 : 1)
+        })
+        .accessibilityScrollAction { edge in
+            if edge == .leading { changeDay(-1) }
+            if edge == .trailing { changeDay(1) }
+        }
+        .sensoryFeedback(.selection, trigger: model.day)
         .onChange(of: model.entryToReveal, initial: true) { _, id in
             guard let id else { return }
             withAnimation(reducedMotion ? nil : .easeInOut(duration: 0.26)) {
@@ -76,6 +83,15 @@ struct DiaryScreen: View {
         if Calendar.current.isDateInYesterday(model.day) { return "Yesterday" }
         return model.day.shortDay
     }
+
+    private func changeDay(_ delta: Int) {
+        let next = Calendar.current.startOfDay(for: model.day).shifted(days: delta)
+        guard next <= max(Date.now, model.diary.demoDay ?? .now) else { return }
+        withAnimation(reducedMotion ? nil : .snappy(duration: 0.26)) {
+            position.scrollTo(edge: .top)
+            model.day = next
+        }
+    }
 }
 
 struct GlucoseCard: View {
@@ -84,109 +100,77 @@ struct GlucoseCard: View {
     @Environment(\.accessibilityReduceMotion) private var reducedMotion
     let samples: [Reading]
     let entries: [Entry]
-    @State private var hours = 6
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if let last = samples.last {
-                let window = TraceWindow(day: model.day, samples: samples, hours: hours)
-                let stacked = type >= .xxxLarge
-                let header = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 7))
-                                     : AnyLayout(HStackLayout(spacing: 6))
-                header {
-                    HStack(spacing: 6) {
-                        Image(systemName: "drop.fill").font(.footnote).foregroundStyle(Paint.blue)
-                        Text("Glucose").font(.rounded(.subheadline, .bold))
+        if let latest = samples.last {
+            let window = TraceWindow(day: model.day, samples: samples, hours: 6)
+            let conflict = window.conflicts.contains(latest.time)
+            let zone = conflict ? nil : model.diary.zone(for: latest)
+            Button { model.open(.chart) } label: {
+                VStack(alignment: .leading, spacing: 13) {
+                    let header = type >= .xxxLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 7))
+                                                   : AnyLayout(HStackLayout(spacing: 8))
+                    header {
+                        Label("Glucose", systemImage: "drop.fill")
+                            .font(.rounded(.subheadline, .bold)).foregroundStyle(Paint.ink, zone?.ink ?? Paint.blue)
+                        if type < .xxxLarge { Spacer(minLength: 0) }
+                        HStack(spacing: 5) {
+                            Text("\(latest.source.name) · \(latest.time.clock)")
+                            Image(systemName: "chevron.right").font(.caption2.weight(.bold))
+                        }.font(.rounded(.footnote, .medium)).foregroundStyle(Paint.dim)
                     }
-                    if !stacked { Spacer(minLength: 4) }
-                    Button { model.open(.chart) } label: {
-                        HStack(spacing: 6) {
-                            Text("\(last.source.name) · \(last.time.clock)")
-                                .font(.rounded(.footnote, .medium)).multilineTextAlignment(.leading)
-                                .fixedSize(horizontal: false, vertical: true)
-                            Image(systemName: "arrow.up.left.and.arrow.down.right").font(.caption.weight(.semibold))
-                        }
-                        .foregroundStyle(Paint.dim)
-                        .frame(minHeight: 44).contentShape(.rect)
-                    }
-                    .buttonStyle(TouchStyle()).padding(.vertical, stacked ? -4 : -11)
-                    .accessibilityLabel("Open readings. Last recorded at \(last.time.clock) by \(last.source.name).")
-                    .accessibilityIdentifier("openChart")
-                }
-                if window.conflicts.contains(last.time) {
-                    Text("Readings disagree at \(last.time.clock)").font(.rounded(.headline, .bold))
-                    timeControl
-                } else {
-                    ViewThatFits(in: .horizontal) {
-                        HStack(alignment: .center, spacing: 8) {
-                            readout(last)
-                            Spacer(minLength: 4)
-                            timeControl
-                        }
-                        VStack(alignment: .leading, spacing: 10) {
-                            readout(last)
-                            timeControl
+                    if conflict {
+                        Text("Readings disagree at \(latest.time.clock)").font(.rounded(.headline, .bold))
+                    } else {
+                        let values = type >= .xxLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+                                                     : AnyLayout(HStackLayout(alignment: .center, spacing: 9))
+                        values {
+                            HStack(alignment: .firstTextBaseline, spacing: 7) {
+                                Text(latest.mmol.oneDecimal)
+                                    .font(.system(size: 55, weight: .semibold, design: .rounded)).tracking(-2.5)
+                                    .foregroundStyle(zone?.ink ?? Paint.ink).monospacedDigit()
+                                    .contentTransition(.numericText())
+                                    .animation(reducedMotion ? nil : .snappy(duration: 0.24), value: latest.id)
+                                Text("mmol/L").font(.rounded(.body, .medium)).foregroundStyle(Paint.dim)
+                            }.fixedSize()
+                            if let zone {
+                                if type < .xxLarge { Spacer(minLength: 0) }
+                                ZoneLabel(zone: zone)
+                            }
                         }
                     }
+                    if window.samples.count > 1 {
+                        GlucosePlot(window: window, entries: entries.filter { $0.meal?.timing != .recorded },
+                                    height: 139, summary: true, range: model.diary.chartRange)
+                    }
                 }
-                Button { model.open(.chart) } label: {
-                    GlucosePlot(window: window, entries: entries, height: 124)
-                        .contentShape(.rect)
+                .multilineTextAlignment(.leading)
+                .padding(19).frame(maxWidth: .infinity, alignment: .leading)
+                .background {
+                    RoundedRectangle(cornerRadius: 28, style: .continuous).fill(Paint.paper)
+                    if let zone {
+                        RoundedRectangle(cornerRadius: 28, style: .continuous)
+                            .fill(LinearGradient(colors: [zone.wash.opacity(0.52), .clear],
+                                                 startPoint: .topLeading, endPoint: .center))
+                    }
                 }
-                .buttonStyle(.plain)
-                .accessibilityHint("Open all readings for this day")
-                .accessibilityIdentifier("glucoseChart")
-            } else {
+                .contentShape(.rect)
+            }
+            .buttonStyle(TouchStyle())
+            .accessibilityLabel(conflict ? "Readings disagree at \(latest.time.clock)" :
+                "Glucose \(latest.mmol.oneDecimal) millimoles per liter. \(zone?.title ?? "") \(latest.source.name) at \(latest.time.clock).")
+            .accessibilityHint("Show readings and time intervals")
+            .accessibilityIdentifier("openChart")
+        } else {
+            VStack(alignment: .leading, spacing: 11) {
                 Label("Glucose", systemImage: "drop.fill").font(.rounded(.headline))
                     .foregroundStyle(Paint.ink, Paint.blue)
                 Text(emptyMessage).font(.subheadline).foregroundStyle(Paint.dim)
                 if !model.isDemo {
                     Button("Connect data sources") { model.open(.sources) }.buttonStyle(ActionStyle(secondary: true))
                 }
-            }
+            }.surface()
         }
-        .surface(radius: 26, padding: 18)
-    }
-
-    private func readout(_ reading: Reading) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Text(reading.mmol.oneDecimal)
-                .font(.system(size: 46, weight: .semibold, design: .rounded)).tracking(-2)
-                .monospacedDigit()
-                .contentTransition(.numericText())
-                .animation(reducedMotion ? nil : .snappy(duration: 0.24), value: reading.id)
-            Text("mmol/L").font(.rounded(.subheadline, .medium)).foregroundStyle(Paint.dim)
-        }
-        .fixedSize()
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Last recorded glucose \(reading.mmol.oneDecimal) millimoles per liter at \(reading.time.clock)")
-    }
-
-    private var timeControl: some View {
-        HStack(spacing: 2) {
-            ForEach([3, 6, 12, 24], id: \.self) { span in
-                Button {
-                    withAnimation(reducedMotion ? nil : .easeInOut(duration: 0.18)) { hours = span }
-                } label: {
-                    Text("\(span)h").font(.system(size: 12, weight: .semibold, design: .rounded))
-                        .foregroundStyle(hours == span ? Paint.tint : Paint.dim)
-                        .frame(width: 34, height: 28)
-                        .background {
-                            if hours == span {
-                                Capsule().fill(Paint.paper).shadow(color: Paint.shadow.opacity(0.1), radius: 3, y: 1)
-                            }
-                        }
-                        .padding(.vertical, 7).contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("\(span) hours")
-                .accessibilityAddTraits(hours == span ? .isSelected : [])
-            }
-        }
-        .padding(.horizontal, 3)
-        .background(Capsule().fill(Paint.inset).padding(.vertical, 4))
-        .fixedSize()
-        .sensoryFeedback(.selection, trigger: hours)
     }
 
     private var emptyMessage: String {
@@ -204,7 +188,7 @@ struct DiaryPrompt: View {
     var body: some View {
         let diary = model.diary
         if let pending = diary.pendingMorning, Calendar.current.isDate(pending.time, inSameDayAs: model.day) {
-            PromptCard(eyebrow: "Breakfast check-in", title: "Did you eat before or after the gym?",
+            PromptCard(title: "Did you eat before or after the gym?",
                        action: { model.openTiming(pending.id) })
                 .accessibilityIdentifier("breakfastCheck")
         } else if model.isDemo, let day = diary.demoDay, Calendar.current.isDate(day, inSameDayAs: model.day),
@@ -239,9 +223,8 @@ struct DiaryPrompt: View {
 }
 
 struct PromptCard: View {
-    let eyebrow: String
+    var eyebrow: String? = nil
     let title: String
-    var subject: Entry?
     let action: () -> Void
     @Environment(\.dynamicTypeSize) private var type
 
@@ -249,28 +232,19 @@ struct PromptCard: View {
         Button(action: action) {
             HStack(spacing: 12) {
                 if !type.isAccessibilitySize {
-                    if let subject {
-                        if subject.meal?.hasDemoPhoto == true {
-                            Image("Oats").resizable().scaledToFill().frame(width: 48, height: 48)
-                                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                                .accessibilityHidden(true)
-                        } else {
-                            TileIcon(symbol: "fork.knife", color: Paint.orange, background: Paint.apricot)
-                        }
-                    } else {
-                        BotMark(size: 54, animated: true).padding(.leading, -3)
-                    }
+                    BotMark(size: 54, animated: true).padding(.leading, -3)
                 }
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(eyebrow).font(.rounded(.footnote, .bold)).foregroundStyle(Paint.tint)
+                    if let eyebrow {
+                        Text(eyebrow).font(.rounded(.footnote, .bold)).foregroundStyle(Paint.tint)
+                    }
                     Text(title).font(.rounded(.body, .bold)).tracking(-0.25)
                         .foregroundStyle(Paint.ink).fixedSize(horizontal: false, vertical: true)
                         .multilineTextAlignment(.leading)
                 }
                 Spacer(minLength: 0)
-                Image(systemName: "arrow.right").font(.system(size: 15, weight: .bold))
-                    .frame(width: 32, height: 32).foregroundStyle(Paint.tint)
-                    .background(Paint.paper.opacity(0.82), in: Circle()).accessibilityHidden(true)
+                Image(systemName: "chevron.right").font(.system(size: 13, weight: .bold))
+                    .frame(width: 18, height: 32).foregroundStyle(Paint.tint).accessibilityHidden(true)
             }
             .padding(.horizontal, 16).padding(.vertical, 15)
             .frame(maxWidth: .infinity, alignment: .leading)

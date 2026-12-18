@@ -21,6 +21,7 @@ struct Diary: Codable, Equatable {
     var dismissedPairs: Set<String> = []
     var demoDay: Date?
     var reviewRange: ClosedRange<Double>?
+    var displayRange: ClosedRange<Double>?
     var includeRange = false
 
     /// A nutrition source stays intact. A match hides it only while another entry refers to it.

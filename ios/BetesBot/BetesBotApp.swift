@@ -90,12 +90,19 @@ struct AppRoot: View {
                     .navigationDestination(for: Page.self) { PageView(page: $0) }
             }
             .presentationDragIndicator(.visible)
-            .presentationDetents(page == .add && model.path.isEmpty && type < .xxxLarge
-                                 ? [.height(510), .large] : [.large])
+            .presentationDetents(detents(for: page))
             .presentationBackground(Paint.canvas)
             .modifier(PrivacyCover())
             .modifier(ErrorNotice(active: true))
             .tint(Paint.tint)
+        }
+    }
+
+    private func detents(for page: Page) -> Set<PresentationDetent> {
+        guard model.path.isEmpty, type < .xxxLarge else { return [.large] }
+        switch page {
+        case .add, .calendar: return [.height(510), .large]
+        default: return [.large]
         }
     }
 }
