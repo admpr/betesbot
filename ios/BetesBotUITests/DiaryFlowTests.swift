@@ -22,7 +22,12 @@ final class DiaryFlowTests: XCTestCase {
             if control.frame.midY < app.frame.midY { app.swipeDown() } else { app.swipeUp() }
         }
         XCTAssertTrue(control.isHittable, "Inaccessible control \(id)", file: file, line: line)
-        control.tap()
+        if id.hasPrefix("tab.") {
+            // Tap the center of the native glass tab, away from the adjacent tabs' overlapping edges.
+            control.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.18)
+        } else {
+            control.tap()
+        }
     }
 
     private func check(_ text: String, file: StaticString = #filePath, line: UInt = #line) {
@@ -126,7 +131,8 @@ final class DiaryFlowTests: XCTestCase {
 
     func testDemoLinkRequiresCurrentCodeThenManualConfirmation() throws {
         start()
-        tap("diaryMode")
+        tap("tab.Settings")
+        tap("Demo controls")
         tap("pairReply")
         let code = app.staticTexts["demoCode"]
         XCTAssertTrue(code.waitForExistence(timeout: 5))
@@ -150,7 +156,8 @@ final class DiaryFlowTests: XCTestCase {
 
     func testDemoLinkCannotBypassLeavingTheInvitationScreen() throws {
         start()
-        tap("diaryMode")
+        tap("tab.Settings")
+        tap("Demo controls")
         tap("pairReply")
         let code = app.staticTexts["demoCode"]
         XCTAssertTrue(code.waitForExistence(timeout: 5))
@@ -358,7 +365,8 @@ final class DiaryFlowTests: XCTestCase {
         check("For my next visit")
         capture("VisitNote")
         tap("saveNote")
-        tap("diaryMode")
+        tap("tab.Settings")
+        tap("Demo controls")
         tap("syncEighth")
         check("Breakfast before or after training?")
         capture("Eighth")
@@ -367,6 +375,15 @@ final class DiaryFlowTests: XCTestCase {
         check("An earlier breakfast arrived")
         check("Asked about meal time")
         capture("History")
+    }
+
+    func testDemoAIConnectionIsInDemoControls() {
+        start()
+        tap("tab.Settings")
+        tap("Demo controls")
+        tap("demoAISetup")
+        check("Demo connection")
+        XCTAssertFalse(app.buttons["connectDemoAI"].isEnabled)
     }
 
     func testAssistantOpensAnException() {
